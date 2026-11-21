@@ -1,23 +1,10 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "sonner";
 import { brand } from "@/config/brand";
+import { inter, plusJakartaSans, sometypeMono } from "./fonts";
 
-const geistSans = localFont({
-  src: "./fonts/Geist-Variable.woff2",
-  variable: "--font-geist-sans",
-  display: "swap",
-  weight: "100 900",
-});
-
-const geistMono = localFont({
-  src: "./fonts/GeistMono-Variable.woff2",
-  variable: "--font-geist-mono",
-  display: "swap",
-  weight: "100 900",
-});
 
 export const metadata: Metadata = {
   title: `${brand.nombre} — Sistema de Control de Producción`,
@@ -33,9 +20,9 @@ export default function RootLayout({
     <html
       lang="es"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable}`}
+      className={`${inter.variable} ${plusJakartaSans.variable} ${sometypeMono.variable}`}
     >
-      <body className="min-h-screen bg-background text-foreground antialiased font-sans selection:bg-primary/20 selection:text-primary">
+      <body className="min-h-screen bg-background text-foreground antialiased font-sans selection:bg-[var(--ink-cyan)]/20 selection:text-foreground">
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
@@ -47,7 +34,7 @@ export default function RootLayout({
             position="top-right"
             closeButton
             toastOptions={{
-              className: "font-sans text-xs border border-border shadow-md rounded-xl bg-card text-card-foreground",
+              className: "font-sans text-[13px] border border-border shadow-md rounded-xl bg-card text-card-foreground",
             }}
           />
         </ThemeProvider>

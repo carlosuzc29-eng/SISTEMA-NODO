@@ -4,28 +4,28 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-[transform,background-color,box-shadow,color,border-color] duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-primary/25 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97]",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-display text-sm font-bold tracking-[-0.01em] transition-[transform,background-color,box-shadow,color,border-color,opacity] duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97]",
   {
     variants: {
       variant: {
         default:
-          "bg-gradient-to-b from-primary to-[oklch(0.50_0.25_352)] text-primary-foreground shadow-xs [box-shadow:inset_0_1px_0_0_rgb(255_255_255/0.22)] [@media(hover:hover)]:hover:brightness-105 active:brightness-95",
+          "bg-primary text-primary-foreground [@media(hover:hover)]:hover:opacity-90 active:opacity-95",
         ink:
-          "bg-[var(--ink-key)] text-[var(--color-card)] shadow-xs [box-shadow:inset_0_1px_0_0_rgb(255_255_255/0.15)] [@media(hover:hover)]:hover:bg-foreground active:brightness-95",
+          "bg-[var(--ink-key)] text-[var(--color-card)] [@media(hover:hover)]:hover:opacity-90 active:opacity-95",
         destructive:
-          "bg-gradient-to-b from-destructive to-[oklch(0.48_0.22_25)] text-destructive-foreground shadow-xs [box-shadow:inset_0_1px_0_0_rgb(255_255_255/0.20)] [@media(hover:hover)]:hover:brightness-105 active:brightness-95",
+          "bg-destructive text-destructive-foreground [@media(hover:hover)]:hover:opacity-90 active:opacity-95",
         outline:
-          "border border-border bg-card text-foreground shadow-xs [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:border-foreground/30 active:bg-accent/80",
+          "border border-border bg-transparent text-foreground [@media(hover:hover)]:hover:border-[var(--ink-cyan)] [@media(hover:hover)]:hover:text-[var(--ink-cyan)] active:bg-accent",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-xs [@media(hover:hover)]:hover:bg-secondary/80 active:bg-secondary/90",
+          "bg-secondary text-secondary-foreground border border-border [@media(hover:hover)]:hover:bg-accent active:bg-accent",
         ghost:
-          "text-foreground/85 [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:text-foreground active:bg-accent/80",
-        link: "text-primary underline-offset-4 [@media(hover:hover)]:hover:underline",
+          "font-semibold text-foreground/80 [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:text-foreground active:bg-accent/80",
+        link: "text-[var(--ink-cyan)] underline-offset-4 [@media(hover:hover)]:hover:underline",
       },
       size: {
-        default: "h-9 px-3.5 py-1.5 text-xs font-semibold",
-        sm: "h-8 rounded-md px-2.5 text-xs",
-        lg: "h-11 rounded-xl px-6 text-sm font-semibold",
+        default: "h-9 px-5 py-1.5 text-[13px]",
+        sm: "h-8 px-3.5 text-xs",
+        lg: "h-11 px-6 text-sm",
         icon: "h-9 w-9",
         keypad: "h-14 w-full text-lg font-semibold rounded-2xl", /* Mínimo 56px de alto para operarios */
       },

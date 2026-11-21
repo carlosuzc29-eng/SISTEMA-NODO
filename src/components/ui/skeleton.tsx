@@ -6,7 +6,7 @@ function Skeleton({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("animate-shimmer rounded-lg bg-muted/80", className)}
+      className={cn("animate-shimmer rounded-lg bg-muted", className)}
       {...props}
     />
   );

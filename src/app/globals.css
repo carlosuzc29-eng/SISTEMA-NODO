@@ -2,70 +2,79 @@
 
 @layer base {
   :root {
-    /* 1. Superficies y Neutros — Blanco Hueso / Crema Papel de Imprenta (OKLCH) */
-    --background: oklch(0.982 0.008 78);          /* Blanco hueso / crema suave y refinado (~#FAF7F2) */
-    --foreground: oklch(0.20 0.012 60);           /* Tinta Key rica y profunda (~#262422) */
-    --card: oklch(1 0 0);                         /* Blanco pliego satinado puro */
-    --card-foreground: oklch(0.20 0.012 60);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.20 0.012 60);
+    /* ==========================================================================
+     * Sistema visual «Dashboard sobre mármol blanco»
+     * Lienzo blanco, tipografía display pesada, píldoras 9999px, color quirúrgico.
+     * Los nombres de tokens se conservan para no alterar ningún componente.
+     * ========================================================================== */
 
-    /* 2. Color de Acción Primario: Magenta de Prensa CMYK */
-    --primary: oklch(0.56 0.25 352);              /* Magenta de cuatricromía vivo y nítido */
-    --primary-foreground: oklch(0.99 0 0);         /* Blanco puro de alto contraste */
+    /* 1. Superficies y neutros */
+    --background: #ffffff;                        /* Signal White — lienzo */
+    --foreground: #202020;                        /* Ink Black — texto principal */
+    --card: #ffffff;
+    --card-foreground: #202020;
+    --popover: #ffffff;
+    --popover-foreground: #202020;
 
-    /* 3. Cuatro Tintas de Proceso CMYK */
-    /* Cyan (C): Información, secado, espera cliente */
-    --ink-cyan: oklch(0.62 0.17 232);
-    --ink-cyan-subtle: oklch(0.95 0.035 232);
-    --ink-cyan-foreground: oklch(0.32 0.12 232);
+    /* 2. Acción primaria: Ink Black (nunca el violeta de marca) */
+    --primary: #202020;
+    --primary-foreground: #ffffff;
 
-    /* Magenta (M): Proceso y Foco */
-    --ink-magenta: oklch(0.56 0.25 352);
-    --ink-magenta-subtle: oklch(0.96 0.04 352);
-    --ink-magenta-foreground: oklch(0.40 0.20 352);
+    /* 3. Tintas de estado (nombres heredados) */
+    /* «Cyan» → Signal Blue: información, enlaces, espera cliente */
+    --ink-cyan: #0091ff;
+    --ink-cyan-subtle: #e8f4ff;
+    --ink-cyan-foreground: #0061ad;
 
-    /* Tono En Puerta / Crema Tostada (Y adaptado): Cálido y elegante, sin amarillo chillón */
-    --ink-yellow: oklch(0.76 0.11 75);
-    --ink-yellow-subtle: oklch(0.955 0.025 78);
-    --ink-yellow-foreground: oklch(0.30 0.06 75);
+    /* «Magenta» → Brand Violet: proceso y foco (solo badges/estados) */
+    --ink-magenta: #6647f0;
+    --ink-magenta-subtle: #f0edfe;
+    --ink-magenta-foreground: #4b2fd1;
 
-    /* Key (K): Tinta Negra y Estructura */
-    --ink-key: oklch(0.22 0.012 60);
-    --ink-key-subtle: oklch(0.94 0.006 78);
-    --ink-key-foreground: oklch(0.20 0.012 60);
+    /* «Amarillo» → Ámbar: en puerta */
+    --ink-yellow: #f5a524;
+    --ink-yellow-subtle: #fff6e5;
+    --ink-yellow-foreground: #8a5300;
 
-    /* 4. Tintas Especiales de Taller */
-    /* Verde de Registro: Calidad conforme, listas para despacho, completadas */
-    --color-registry-green: oklch(0.58 0.18 145);
-    --color-registry-green-subtle: oklch(0.95 0.04 145);
-    --color-registry-green-foreground: oklch(0.26 0.10 145);
+    /* «Key» → Ink Black: estructura */
+    --ink-key: #202020;
+    --ink-key-subtle: #f3f3f3;
+    --ink-key-foreground: #202020;
 
-    /* Naranja Pantone: Espera de proveedor externo, laminado, troqueles */
-    --color-pantone-orange: oklch(0.64 0.19 50);
-    --color-pantone-orange-subtle: oklch(0.96 0.045 50);
-    --color-pantone-orange-foreground: oklch(0.32 0.10 50);
+    /* 4. Especiales */
+    /* Emerald: conforme, listo, completado */
+    --color-registry-green: #00c07a;
+    --color-registry-green-subtle: #e6f9f1;
+    --color-registry-green-foreground: #00704a;
 
-    /* Rojo Tinta: Cancelada, rechazo de calidad, errores */
-    --destructive: oklch(0.54 0.22 25);
-    --destructive-foreground: oklch(0.99 0 0);
-    --destructive-subtle: oklch(0.96 0.04 25);
+    /* Naranja: proveedor externo */
+    --color-pantone-orange: #fd8461;
+    --color-pantone-orange-subtle: #fff1ec;
+    --color-pantone-orange-foreground: #a3401d;
 
-    /* 5. Estructura, Bordes y Superficies Secundarias */
-    --secondary: oklch(0.95 0.006 78);
-    --secondary-foreground: oklch(0.22 0.012 60);
-    --muted: oklch(0.94 0.006 78);
-    --muted-foreground: oklch(0.48 0.015 60);
-    --accent: oklch(0.95 0.015 352);
-    --accent-foreground: oklch(0.20 0.012 60);
+    /* Rojo: cancelada, rechazo, errores */
+    --destructive: #e5484d;
+    --destructive-foreground: #ffffff;
+    --destructive-subtle: #fdeeee;
 
-    --border: oklch(0.89 0.008 78 / 0.85);
-    --input: oklch(0.94 0.006 78);
-    --ring: oklch(0.56 0.25 352);                 /* Anillo de foco Magenta de 3px */
+    /* 5. Estructura, bordes y superficies secundarias */
+    --secondary: #f8f9fa;                         /* Mist */
+    --secondary-foreground: #202020;
+    --muted: #f8f9fa;
+    --muted-foreground: #646464;                  /* Slate */
+    --accent: rgba(0, 0, 0, 0.04);                /* Hover de nav pill */
+    --accent-foreground: #202020;
+
+    --border: #e8e8e8;                            /* Bone — borde por defecto */
+    --input: #f8f9fa;
+    --ring: #0091ff;                              /* Foco interactivo azul */
+
+    /* Superficie de banda de sección */
+    --surface-band: #e9ebf0;                      /* Plaster */
 
     /* Compatibilidad con tokens legacy */
     --success: var(--color-registry-green);
-    --success-foreground: oklch(0.99 0 0);
+    --success-foreground: #ffffff;
     --success-subtle: var(--color-registry-green-subtle);
 
     --warning: var(--ink-yellow);
@@ -73,22 +82,27 @@
     --warning-subtle: var(--ink-yellow-subtle);
 
     --info: var(--ink-cyan);
-    --info-foreground: oklch(0.99 0 0);
+    --info-foreground: #ffffff;
     --info-subtle: var(--ink-cyan-subtle);
 
-    --radius: 0.625rem;
+    --radius: 12px;                               /* Cards */
 
-    /* Sombras en capas (contacto papel + ambiente suave) */
-    --shadow-xs: 0 1px 2px 0 rgb(38 36 34 / 0.04);
-    --shadow-sm: 0 1px 3px 0 rgb(38 36 34 / 0.05), 0 1px 2px -1px rgb(38 36 34 / 0.04);
-    --shadow-md: 0 4px 6px -1px rgb(38 36 34 / 0.06), 0 2px 4px -2px rgb(38 36 34 / 0.04);
-    --shadow-lg: 0 10px 15px -3px rgb(38 36 34 / 0.07), 0 4px 6px -4px rgb(38 36 34 / 0.03);
+    /* Elevación plana: la jerarquía la dan bordes y fondos, no sombras */
+    --shadow-xs: 0 0 0 0 transparent;
+    --shadow-sm: rgba(13, 21, 48, 0.04) 0px 4px 4px 0px;
+    --shadow-md: rgba(18, 43, 165, 0.04) 0px 1px 1px -0.5px, rgba(18, 43, 165, 0.04) 0px 3px 3px -1.5px, rgba(18, 43, 165, 0.04) 0px 6px 6px -3px, rgba(18, 43, 165, 0.04) 0px 12px 12px -6px;
+    --shadow-lg: rgba(0, 0, 0, 0.08) 0px 24px 48px -12px, rgba(0, 0, 0, 0.06) 0px 2px 6px 0px;
+
+    /* Gradientes de marca (uso restringido) */
+    --gradient-brand: linear-gradient(83deg, rgb(64, 221, 255) -5%, rgb(118, 18, 250) 51%, rgb(250, 18, 227) 125%);
+    --gradient-rainbow: conic-gradient(from var(--conic-angle, 90deg), rgb(125, 91, 231) 19%, rgb(188, 63, 218) 28%, rgb(250, 36, 206) 37%, rgb(251, 73, 165) 45%, rgb(252, 109, 123) 52%, rgb(253, 132, 97) 55%, rgb(253, 154, 70) 58%, rgb(246, 135, 198) 65%, rgb(163, 160, 224) 80%, rgb(79, 185, 250) 95%, rgb(0, 145, 255) 100%);
+    --gradient-dark-fade: linear-gradient(rgb(17, 17, 17) 24%, rgb(0, 0, 0));
 
     /* Shimmer para skeletons (modo claro) */
-    --shimmer-beam: rgba(0, 0, 0, 0.05);
+    --shimmer-beam: rgba(0, 0, 0, 0.04);
 
-    /* Curvas de aceleración precisas de taller */
-    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    /* Curvas de movimiento: salida suave de 0.45s como firma */
+    --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
     --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
     --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
@@ -97,75 +111,85 @@
   }
 
   .dark {
-    /* Modo Oscuro: Pliego bajo Luz de Mesa (Tinta K rica, no azul fría) */
-    --background: oklch(0.13 0.01 60);            /* Negro carbón de imprenta (~#131211) */
-    --foreground: oklch(0.96 0.006 85);           /* Blanco papel cálido atenuado */
-    --card: oklch(0.17 0.012 60);                 /* Pliego entintado */
-    --card-foreground: oklch(0.96 0.006 85);
-    --popover: oklch(0.17 0.012 60);
-    --popover-foreground: oklch(0.96 0.006 85);
+    /* Modo oscuro: panel «abyss» de carbón a negro */
+    --background: #0d0d0d;
+    --foreground: #f5f5f5;
+    --card: #151515;
+    --card-foreground: #f5f5f5;
+    --popover: #181818;
+    --popover-foreground: #f5f5f5;
 
-    --primary: oklch(0.64 0.23 352);
-    --primary-foreground: oklch(0.99 0 0);
+    /* Acción primaria en superficies oscuras: Mist */
+    --primary: #f8f9fa;
+    --primary-foreground: #202020;
 
-    --ink-cyan: oklch(0.72 0.15 232);
-    --ink-cyan-subtle: oklch(0.22 0.05 232 / 0.40);
-    --ink-cyan-foreground: oklch(0.88 0.08 232);
+    --ink-cyan: #3aa9ff;
+    --ink-cyan-subtle: rgba(0, 145, 255, 0.14);
+    --ink-cyan-foreground: #9cd2ff;
 
-    --ink-magenta: oklch(0.64 0.23 352);
-    --ink-magenta-subtle: oklch(0.23 0.06 352 / 0.40);
-    --ink-magenta-foreground: oklch(0.90 0.10 352);
+    --ink-magenta: #8a73ff;
+    --ink-magenta-subtle: rgba(102, 71, 240, 0.18);
+    --ink-magenta-foreground: #c4b8ff;
 
-    --ink-yellow: oklch(0.80 0.13 75);
-    --ink-yellow-subtle: oklch(0.24 0.04 75 / 0.45);
-    --ink-yellow-foreground: oklch(0.92 0.08 75);
+    --ink-yellow: #f7b84a;
+    --ink-yellow-subtle: rgba(245, 165, 36, 0.14);
+    --ink-yellow-foreground: #fbd48f;
 
-    --ink-key: oklch(0.80 0.008 85);
-    --ink-key-subtle: oklch(0.22 0.008 60);
-    --ink-key-foreground: oklch(0.90 0.006 85);
+    --ink-key: #e8e8e8;
+    --ink-key-subtle: #1f1f1f;
+    --ink-key-foreground: #eeeeee;
 
-    --color-registry-green: oklch(0.68 0.16 145);
-    --color-registry-green-subtle: oklch(0.22 0.06 145 / 0.40);
-    --color-registry-green-foreground: oklch(0.88 0.10 145);
+    --color-registry-green: #2fd394;
+    --color-registry-green-subtle: rgba(0, 192, 122, 0.14);
+    --color-registry-green-foreground: #6ee7b7;
 
-    --color-pantone-orange: oklch(0.72 0.17 50);
-    --color-pantone-orange-subtle: oklch(0.24 0.06 50 / 0.40);
-    --color-pantone-orange-foreground: oklch(0.90 0.08 50);
+    --color-pantone-orange: #fd9a7c;
+    --color-pantone-orange-subtle: rgba(253, 132, 97, 0.14);
+    --color-pantone-orange-foreground: #ffc3b0;
 
-    --destructive: oklch(0.64 0.20 25);
-    --destructive-foreground: oklch(0.99 0 0);
-    --destructive-subtle: oklch(0.24 0.06 25 / 0.40);
+    --destructive: #f2686c;
+    --destructive-foreground: #ffffff;
+    --destructive-subtle: rgba(229, 72, 77, 0.14);
 
-    --secondary: oklch(0.21 0.01 60);
-    --secondary-foreground: oklch(0.96 0.006 85);
-    --muted: oklch(0.21 0.01 60);
-    --muted-foreground: oklch(0.65 0.015 60);
-    --accent: oklch(0.23 0.02 352);
-    --accent-foreground: oklch(0.96 0.006 85);
+    --secondary: #1c1c1c;
+    --secondary-foreground: #f5f5f5;
+    --muted: #1a1a1a;
+    --muted-foreground: #b3b3b3;                  /* Fog */
+    --accent: rgba(255, 255, 255, 0.06);
+    --accent-foreground: #f5f5f5;
 
-    --border: oklch(0.25 0.012 60 / 0.80);
-    --input: oklch(0.20 0.01 60);
-    --ring: oklch(0.64 0.23 352);
+    --border: #2a2a2a;                            /* Carbon */
+    --input: #1a1a1a;
+    --ring: #3aa9ff;
+
+    --surface-band: #111111;
 
     --success: var(--color-registry-green);
-    --success-foreground: oklch(0.13 0.01 60);
+    --success-foreground: #0d0d0d;
     --success-subtle: var(--color-registry-green-subtle);
 
     --warning: var(--ink-yellow);
-    --warning-foreground: oklch(0.13 0.01 60);
+    --warning-foreground: #0d0d0d;
     --warning-subtle: var(--ink-yellow-subtle);
 
     --info: var(--ink-cyan);
-    --info-foreground: oklch(0.13 0.01 60);
+    --info-foreground: #0d0d0d;
     --info-subtle: var(--ink-cyan-subtle);
 
-    --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.4);
-    --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.4), 0 1px 2px -1px rgb(0 0 0 / 0.3);
-    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.45), 0 2px 4px -2px rgb(0 0 0 / 0.35);
-    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.3);
+    --shadow-xs: 0 0 0 0 transparent;
+    --shadow-sm: rgba(0, 0, 0, 0.4) 0px 4px 4px 0px;
+    --shadow-md: rgba(0, 0, 0, 0.45) 0px 6px 16px -4px;
+    --shadow-lg: rgba(0, 0, 0, 0.55) 0px 24px 48px -12px;
 
-    --shimmer-beam: rgba(255, 255, 255, 0.08);
+    --shimmer-beam: rgba(255, 255, 255, 0.06);
   }
+}
+
+/* Ángulo animable para el borde cónico giratorio */
+@property --conic-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 90deg;
 }
 
 @theme {
@@ -231,31 +255,40 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
 
-  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-display: var(--font-display, var(--font-geist-sans)), "Instrument Sans", "Bricolage Grotesque", -apple-system, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-sometype-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-display: var(--font-plus-jakarta-sans), "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --color-surface-band: var(--surface-band);
 }
 
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
-  font-feature-settings: "rlig" 1, "calt" 1;
-  letter-spacing: 0;
+  font-feature-settings: "calt" 0, "clig" 0, "liga" 0;
+  letter-spacing: -0.01em;
   line-height: 1.5;
 }
 
-/* Tipografía Display de Imprenta */
+/* Tipografía display: Plus Jakarta Sans pesada con tracking cerrado */
 h1, h2, h3, .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.025em;
+  font-feature-settings: "calt" 0;
+  letter-spacing: -0.035em;
   line-height: 1.15;
 }
 
+h1 {
+  letter-spacing: -0.04em;
+}
+
+/* Etiquetas meta: mono en mayúsculas con tracking abierto */
 .label-caps {
-  letter-spacing: 0.05em;
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   font-size: 0.6875rem; /* 11px piso mínimo */
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* Cifras tabulares exclusivas para datos numéricos y KPIs */
@@ -264,9 +297,37 @@ h1, h2, h3, .font-display {
   font-feature-settings: "tnum" 1;
 }
 
-/* Luz sobre el pliego en modo oscuro */
+/* Hairline interior sutil en modo oscuro */
 .dark .card-highlight {
-  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.07);
+  box-shadow: rgba(255, 255, 255, 0.06) 0px 0.5px 0px 0px inset;
+}
+
+/* Borde cónico arcoíris giratorio — usar en un único elemento por vista */
+@keyframes conic-spin {
+  to { --conic-angle: 450deg; }
+}
+
+.conic-border {
+  position: relative;
+  isolation: isolate;
+}
+
+.conic-border::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--gradient-rainbow);
+  animation: conic-spin 2.4s linear infinite;
+}
+
+/* Texto con gradiente de marca para momentos premium */
+.text-gradient-brand {
+  background: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 /* ==============================================================================
@@ -275,15 +336,9 @@ h1, h2, h3, .font-display {
 
 /* 1. Tira de Control de Color CMYK de Prensa */
 .cmyk-strip {
-  height: 3.5px;
+  height: 2px;
   width: 100%;
-  background: linear-gradient(
-    90deg,
-    var(--ink-cyan) 0% 25%,
-    var(--ink-magenta) 25% 50%,
-    var(--ink-yellow) 50% 75%,
-    var(--ink-key) 75% 100%
-  );
+  background: var(--gradient-brand);
 }
 
 /* 2. Trama de Semitono (Halftone) con degradado radial */

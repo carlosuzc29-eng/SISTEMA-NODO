@@ -32,21 +32,21 @@ export const LoginScene = forwardRef<LoginSceneHandle, { className?: string }>(
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-      const PAPER = 0xf5f2ec;
+      const PAPER = 0xffffff;
       const scene = new THREE.Scene();
-      scene.fog = new THREE.Fog(PAPER, 10, 30);
+      scene.fog = new THREE.Fog(PAPER, 15, 36);
 
       const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
       cam.position.set(0, 0, 14);
 
-      const C = 0x0098d4,
-        M = 0xd6006f,
-        Y = 0xf2b800,
-        K = 0x15141a,
+      const C = 0x0091ff,
+        M = 0x6647f0,
+        Y = 0xfa24ce,
+        K = 0x202020,
         KRAFT = 0xc9ae86,
         WHITE = 0xffffff;
 
-      const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd9d2c4, 0.95);
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0xe9ebf0, 0.95);
       scene.add(hemiLight);
 
       const sun = new THREE.DirectionalLight(0xffffff, 0.55);
@@ -71,9 +71,9 @@ export const LoginScene = forwardRef<LoginSceneHandle, { className?: string }>(
       ];
 
       torusConfigs.forEach(([col, rot], i) => {
-        const geo = trackDisposable(new THREE.TorusGeometry(3.1, 0.028, 12, 180));
+        const geo = trackDisposable(new THREE.TorusGeometry(3.1, 0.045, 12, 180));
         const mat = trackDisposable(
-          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 })
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92 })
         );
         const t = new THREE.Mesh(geo, mat);
         t.rotation.set(...rot);
@@ -98,14 +98,14 @@ export const LoginScene = forwardRef<LoginSceneHandle, { className?: string }>(
         new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1.46, 1))
       );
       const icoLineMat = trackDisposable(
-        new THREE.LineBasicMaterial({ color: K, transparent: true, opacity: 0.28 })
+        new THREE.LineBasicMaterial({ color: K, transparent: true, opacity: 0.42 })
       );
       const icoW = new THREE.LineSegments(icoEdgesGeo, icoLineMat);
       core.add(icoW);
 
       const cross = new THREE.Group();
       const crossMat = trackDisposable(
-        new THREE.LineBasicMaterial({ color: K, transparent: true, opacity: 0.3 })
+        new THREE.LineBasicMaterial({ color: K, transparent: true, opacity: 0.4 })
       );
       [
         [-4.6, 0, 0, 4.6, 0, 0],
@@ -234,7 +234,7 @@ export const LoginScene = forwardRef<LoginSceneHandle, { className?: string }>(
       };
       window.addEventListener("pointermove", onPointerMove);
 
-      const baseScale = () => (window.innerWidth > 980 ? 1.2 : 0.72);
+      const baseScale = () => (window.innerWidth > 980 ? 0.85 : 0.56);
       const handleResize = () => {
         if (!canvas) return;
         const w = window.innerWidth;
@@ -242,8 +242,15 @@ export const LoginScene = forwardRef<LoginSceneHandle, { className?: string }>(
         renderer.setSize(w, h, false);
         cam.aspect = w / h;
         cam.updateProjectionMatrix();
-        if (w > 980) core.position.set(1.4, 0.4, -6);
-        else core.position.set(0, 7.5, -8);
+        if (w > 980) {
+          const zCore = -4;
+          const dist = 14 - zCore;
+          const halfH = dist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+          const halfW = halfH * cam.aspect;
+          core.position.set(-halfW * 0.58, halfH * 0.4, zCore);
+        } else {
+          core.position.set(-2.0, 7.6, -7);
+        }
         core.scale.setScalar(baseScale());
       };
       window.addEventListener("resize", handleResize);

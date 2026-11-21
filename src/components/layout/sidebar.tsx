@@ -76,7 +76,7 @@ export function Sidebar({ profile }: SidebarProps) {
 
     return (
       <div className="space-y-1">
-        <div className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/75 label-caps">
+        <div className="px-3 pb-1.5 pt-2 text-[10px] text-muted-foreground/80 label-caps">
           {title}
         </div>
         {visibleItems.map((item) => {
@@ -90,16 +90,16 @@ export function Sidebar({ profile }: SidebarProps) {
               key={item.href}
               href={item.href}
               className={cn(
-                "group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-[background-color,color] duration-150 ease-[var(--ease-out)]",
+                "group relative flex items-center gap-3 px-3 py-2 rounded-full text-[13px] transition-[background-color,color] duration-150 ease-[var(--ease-out)]",
                 isActive
-                  ? "bg-[var(--ink-magenta-subtle)] text-[var(--ink-magenta-foreground)] font-semibold before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r before:bg-[var(--ink-magenta)]"
-                  : "text-muted-foreground hover:bg-accent/70 hover:text-foreground font-medium"
+                  ? "bg-foreground/[0.06] text-foreground font-semibold"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground font-medium"
               )}
             >
               <Icon
                 className={cn(
                   "h-4 w-4 shrink-0 transition-colors",
-                  isActive ? "text-[var(--ink-magenta)]" : "text-muted-foreground group-hover:text-foreground"
+                  isActive ? "text-foreground" : "text-muted-foreground group-hover:text-foreground"
                 )}
               />
               <span className="truncate">{item.label}</span>
@@ -111,14 +111,14 @@ export function Sidebar({ profile }: SidebarProps) {
   };
 
   return (
-    <aside className="w-60 border-r border-border/80 bg-card/80 backdrop-blur-xl saturate-150 flex flex-col justify-between shrink-0 h-screen sticky top-0 hidden md:flex z-20 overflow-hidden">
+    <aside className="w-60 border-r border-border bg-card flex flex-col justify-between shrink-0 h-screen sticky top-0 hidden md:flex z-20 overflow-hidden">
       {/* Tira CMYK de Control de Color de Prensa en el borde superior */}
       <div className="cmyk-strip" />
 
       {/* Encabezado con Isotipo de Imprenta */}
-      <div className="px-4 py-3.5 border-b border-border/60">
+      <div className="px-4 py-4 border-b border-border">
         <Link href="/dashboard" className="flex items-center gap-3 group">
-          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card border border-border shadow-xs text-primary transition-transform duration-150 ease-[var(--ease-out)] group-hover:scale-105">
+          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card border border-border text-primary transition-transform duration-150 ease-[var(--ease-out)] group-hover:scale-105">
             <Image
               src="/brand/logo.svg"
               alt="Nodo 26 Logo"
@@ -128,9 +128,9 @@ export function Sidebar({ profile }: SidebarProps) {
             />
           </div>
           <div className="flex flex-col min-w-0">
-            <span className="font-bold text-sm tracking-tight text-foreground leading-none flex items-center gap-1.5 font-display">
+            <span className="font-extrabold text-[15px] tracking-[-0.03em] text-foreground leading-none flex items-center gap-1.5 font-display">
               {brand.nombreCorto}
-              <span className="text-[11px] font-mono font-medium px-1.5 py-0.2 rounded bg-muted text-muted-foreground">
+              <span className="text-[11px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-muted border border-border text-muted-foreground">
                 Prensa
               </span>
             </span>
@@ -148,8 +148,8 @@ export function Sidebar({ profile }: SidebarProps) {
       </nav>
 
       {/* Pie del Sidebar con Estado del Sistema */}
-      <div className="p-3 border-t border-border/60 bg-muted/20">
-        <div className="rounded-xl bg-card p-2.5 border border-border/70 flex items-center justify-between shadow-xs">
+      <div className="p-3 border-t border-border">
+        <div className="rounded-full bg-muted px-3.5 py-2 border border-border flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-medium text-foreground">
             {/* Indicador Planta en línea con Verde de Registro */}
             <div className="relative flex h-2 w-2 items-center justify-center">

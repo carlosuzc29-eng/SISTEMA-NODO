@@ -225,9 +225,9 @@ export function LoginCard({ onPulse }: LoginCardProps) {
                 <g className={styles.logoRing}>
                   <circle cx="20" cy="20" r="13.5" stroke="#fff" strokeOpacity=".9" strokeWidth="1.5" />
                   <path d="M20 3v8M20 29v8M3 20h8M29 20h8" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" />
-                  <circle cx="20" cy="6.5" r="1.6" fill="#0098D4" />
-                  <circle cx="33.5" cy="20" r="1.6" fill="#D6006F" />
-                  <circle cx="20" cy="33.5" r="1.6" fill="#F2B800" />
+                  <circle cx="20" cy="6.5" r="1.6" fill="#0091FF" />
+                  <circle cx="33.5" cy="20" r="1.6" fill="#6647F0" />
+                  <circle cx="20" cy="33.5" r="1.6" fill="#FA24CE" />
                 </g>
                 <text x="20" y="24" textAnchor="middle" fontFamily="var(--sans), sans-serif" fontWeight="800" fontSize="11" fill="#fff">
                   26
@@ -340,8 +340,8 @@ export function LoginCard({ onPulse }: LoginCardProps) {
           <div className={`${styles.success} ${isSuccess ? styles.successShow : ""}`}>
             <div>
               <svg viewBox="0 0 84 84" fill="none">
-                <circle cx="42" cy="42" r="38" stroke="#1F9D6B" strokeWidth="3" />
-                <path d="M27 43l10 10 21-22" stroke="#1F9D6B" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="42" cy="42" r="38" stroke="#00C07A" strokeWidth="3" />
+                <path d="M27 43l10 10 21-22" stroke="#00C07A" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               <h3>Acceso concedido</h3>
               <p>{welcomeName}</p>
