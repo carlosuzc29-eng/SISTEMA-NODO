@@ -14,16 +14,22 @@ import {
   Layers,
   CheckCheck,
   X,
+  BarChart3,
+  Settings,
 } from "lucide-react";
+import { ProfileRow } from "@/types/database";
+import { ModuloSistema, obtenerPermisosUsuario } from "@/config/permisos";
 
 interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
+  profile?: ProfileRow;
 }
 
-export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
+export function CommandPalette({ isOpen, onClose, profile }: CommandPaletteProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const permisos = profile ? new Set(obtenerPermisosUsuario(profile)) : null;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -43,27 +49,37 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
 
   if (!isOpen) return null;
 
-  const quickLinks = [
-    { label: "Nueva Orden de Trabajo", href: "/ordenes/nueva", icon: Plus, group: "Acciones" },
-    { label: "Ver Todas las Órdenes", href: "/ordenes", icon: FileSpreadsheet, group: "Producción" },
-    { label: "Muelle de Despachos", href: "/despachos", icon: Truck, group: "Producción" },
-    { label: "Directorio de Clientes", href: "/clientes", icon: Users, group: "Gestión" },
-    { label: "Diseño gráfico / Arte final", href: "/area/diseno-arte-final", icon: Palette, group: "Pre-prensa" },
-    { label: "Planchas / CTP", href: "/area/planchas", icon: Layers, group: "Pre-prensa" },
-    { label: "Preparación de materiales", href: "/area/preparacion-materiales", icon: Layers, group: "Pre-prensa" },
-    { label: "Impresión / Secado", href: "/area/impresion-secado", icon: Printer, group: "Prensa" },
-    { label: "Acabado exterior", href: "/area/acabado", icon: Layers, group: "Prensa" },
-    { label: "Troquelado", href: "/area/troquelado", icon: Scissors, group: "Post-prensa" },
-    { label: "Corte y refile", href: "/area/corte-refile", icon: Layers, group: "Post-prensa" },
-    { label: "Encuadernación / Armado manual", href: "/area/encuadernacion-manual", icon: Layers, group: "Post-prensa" },
-    { label: "Control de calidad", href: "/area/control-calidad", icon: CheckCheck, group: "Post-prensa" },
-    { label: "Embalaje", href: "/area/embalaje", icon: Layers, group: "Post-prensa" },
-    { label: "Despacho", href: "/area/despacho", icon: Truck, group: "Post-prensa" },
+  const quickLinks: Array<{
+    label: string;
+    href: string;
+    icon: typeof Search;
+    group: string;
+    modulo: ModuloSistema;
+  }> = [
+    { label: "Nueva Orden de Trabajo", href: "/ordenes/nueva", icon: Plus, group: "Acciones", modulo: "crear_ot" },
+    { label: "Ver Todas las Órdenes", href: "/ordenes", icon: FileSpreadsheet, group: "Producción", modulo: "ordenes" },
+    { label: "Muelle de Despachos", href: "/despachos", icon: Truck, group: "Producción", modulo: "despachos" },
+    { label: "Directorio de Clientes", href: "/clientes", icon: Users, group: "Gestión", modulo: "clientes" },
+    { label: "Reportes y Tiempos", href: "/reportes", icon: BarChart3, group: "Gestión", modulo: "reportes" },
+    { label: "Configuración del Sistema", href: "/configuracion", icon: Settings, group: "Gestión", modulo: "configuracion" },
+    { label: "Diseño gráfico / Arte final", href: "/area/diseno-arte-final", icon: Palette, group: "Pre-prensa", modulo: "areas" },
+    { label: "Planchas / CTP", href: "/area/planchas", icon: Layers, group: "Pre-prensa", modulo: "areas" },
+    { label: "Preparación de materiales", href: "/area/preparacion-materiales", icon: Layers, group: "Pre-prensa", modulo: "areas" },
+    { label: "Impresión / Secado", href: "/area/impresion-secado", icon: Printer, group: "Prensa", modulo: "areas" },
+    { label: "Acabado exterior", href: "/area/acabado", icon: Layers, group: "Prensa", modulo: "areas" },
+    { label: "Troquelado", href: "/area/troquelado", icon: Scissors, group: "Post-prensa", modulo: "areas" },
+    { label: "Corte y refile", href: "/area/corte-refile", icon: Layers, group: "Post-prensa", modulo: "areas" },
+    { label: "Encuadernación / Armado manual", href: "/area/encuadernacion-manual", icon: Layers, group: "Post-prensa", modulo: "areas" },
+    { label: "Control de calidad", href: "/area/control-calidad", icon: CheckCheck, group: "Post-prensa", modulo: "areas" },
+    { label: "Embalaje", href: "/area/embalaje", icon: Layers, group: "Post-prensa", modulo: "areas" },
+    { label: "Despacho", href: "/area/despacho", icon: Truck, group: "Post-prensa", modulo: "areas" },
   ];
 
-  const filtered = quickLinks.filter((item) =>
-    item.label.toLowerCase().includes(query.toLowerCase()) ||
-    item.group.toLowerCase().includes(query.toLowerCase())
+  const filtered = quickLinks.filter(
+    (item) =>
+      (!permisos || permisos.has(item.modulo)) &&
+      (item.label.toLowerCase().includes(query.toLowerCase()) ||
+        item.group.toLowerCase().includes(query.toLowerCase()))
   );
 
   const handleSelect = (href: string) => {

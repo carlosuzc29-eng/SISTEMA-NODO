@@ -132,8 +132,26 @@ export async function obtenerOrdenes(filtros?: {
     }
   }
 
+  const clientesMap = new Map(mockStore.clientes.map((c) => [c.id, c]));
+  const tiposMap = new Map(mockStore.tiposTrabajo.map((t) => [t.id, t]));
+  const areasMap = new Map(mockStore.areas.map((a) => [a.id, a]));
+  const etapasByOrden = new Map<string, (OrdenEtapaRow & { area: AreaRow })[]>();
+
+  for (const e of mockStore.etapas) {
+    const areaEtapa = areasMap.get(e.area_id);
+    if (!areaEtapa) continue;
+    const arr = etapasByOrden.get(e.orden_id);
+    const enriched = { ...e, area: areaEtapa };
+    if (arr) arr.push(enriched);
+    else etapasByOrden.set(e.orden_id, [enriched]);
+  }
+
+  for (const arr of etapasByOrden.values()) {
+    arr.sort((a, b) => a.secuencia - b.secuencia);
+  }
+
   let list = mockStore.ordenes.map((o) => {
-    const cliente = mockStore.clientes.find((c) => c.id === o.cliente_id) || {
+    const cliente = clientesMap.get(o.cliente_id) || {
       id: o.cliente_id,
       nombre: "Cliente General",
       empresa: null,
@@ -143,7 +161,7 @@ export async function obtenerOrdenes(filtros?: {
       created_at: "",
       updated_at: "",
     };
-    const tipo = mockStore.tiposTrabajo.find((t) => t.id === o.tipo_trabajo_id) || {
+    const tipo = tiposMap.get(o.tipo_trabajo_id) || {
       id: o.tipo_trabajo_id,
       nombre: "Trabajo General",
       descripcion: null,
@@ -154,14 +172,8 @@ export async function obtenerOrdenes(filtros?: {
       created_at: "",
       updated_at: "",
     };
-    const area = mockStore.areas.find((a) => a.id === o.area_actual_id) || null;
-    const etapas = mockStore.etapas
-      .filter((e) => e.orden_id === o.id)
-      .map((e) => ({
-        ...e,
-        area: mockStore.areas.find((a) => a.id === e.area_id)!,
-      }))
-      .sort((a, b) => a.secuencia - b.secuencia);
+    const area = o.area_actual_id ? areasMap.get(o.area_actual_id) || null : null;
+    const etapas = etapasByOrden.get(o.id) || [];
 
     return {
       ...o,
@@ -736,4 +748,83 @@ export async function obtenerUsuariosConAreas(): Promise<
       areas_asignadas: userAreas,
     };
   });
+}
+
+export async function actualizarOrdenAction(
+  ordenId: string,
+  input: {
+    titulo?: string;
+    descripcion?: string | null;
+    cantidad?: number;
+    material?: string | null;
+    medidas?: string | null;
+    tintas?: string | null;
+    acabados?: string | null;
+    prioridad?: PrioridadOT;
+    fecha_entrega?: string;
+    estado?: EstadoOT;
+    usa_planchas_existentes?: boolean;
+    notas_acabado?: string | null;
+  }
+): Promise<{ ok: boolean; error?: string }> {
+  const { profile } = await obtenerUsuarioActual();
+  if (!profile) {
+    return { ok: false, error: "Sesión no válida" };
+  }
+
+  const { tienePermisoModulo } = await import("@/config/permisos");
+  if (!tienePermisoModulo(profile, "crear_ot") && profile.rol !== "admin") {
+    return { ok: false, error: "No tienes permisos para editar órdenes" };
+  }
+
+  if (input.titulo !== undefined && !input.titulo.trim()) {
+    return { ok: false, error: "El título de la orden es obligatorio" };
+  }
+  if (input.cantidad !== undefined && (!Number.isFinite(input.cantidad) || input.cantidad <= 0)) {
+    return { ok: false, error: "La cantidad debe ser mayor a 0" };
+  }
+
+  const payload = {
+    ...input,
+    ...(input.titulo !== undefined ? { titulo: input.titulo.trim() } : {}),
+    ...(profile.rol !== "admin" ? { estado: undefined } : {}),
+  };
+
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = await createClient();
+      const { error } = await supabase
+        .from("ordenes")
+        .update({
+          ...payload,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", ordenId);
+
+      if (!error) {
+        revalidatePath("/dashboard");
+        revalidatePath("/ordenes");
+        revalidatePath("/ordenes", "layout");
+        revalidatePath("/area", "layout");
+        return { ok: true };
+      }
+    } catch {
+      // Fallback local
+    }
+  }
+
+  try {
+    const cleanPayload = Object.fromEntries(
+      Object.entries(payload).filter(([, v]) => v !== undefined)
+    );
+    mockStore.actualizarOrden(ordenId, cleanPayload);
+    revalidatePath("/dashboard");
+    revalidatePath("/ordenes");
+    revalidatePath("/ordenes", "layout");
+    revalidatePath("/area", "layout");
+    return { ok: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Error al actualizar la orden";
+    return { ok: false, error: msg };
+  }
 }

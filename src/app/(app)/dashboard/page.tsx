@@ -1,4 +1,5 @@
 import { obtenerDashboardData } from "@/features/dashboard/actions";
+import { requireModuloAccess } from "@/features/auth/guards";
 import { FlowMap } from "@/components/dashboard/flow-map";
 import { OtSemaphore } from "@/components/ordenes/ot-semaphore";
 import { TimelineFeed } from "@/components/ordenes/timeline-feed";
@@ -34,6 +35,7 @@ interface DashboardPageProps {
 }
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
+  await requireModuloAccess("dashboard");
   const { tv } = await searchParams;
   const isTvMode = tv === "1";
   const data = await obtenerDashboardData();

@@ -1,9 +1,12 @@
 import { notFound } from "next/navigation";
 import { obtenerOrdenPorCodigo } from "@/features/ordenes/actions";
+import { requireModuloAccess } from "@/features/auth/guards";
+import { tienePermisoModulo } from "@/config/permisos";
 import { OtStepper } from "@/components/ordenes/ot-stepper";
 import { OtSemaphore } from "@/components/ordenes/ot-semaphore";
 import { TimelineFeed } from "@/components/ordenes/timeline-feed";
 import { LiberarOrdenBtn } from "@/components/ordenes/liberar-orden-btn";
+import { EditarOrdenModal } from "@/components/ordenes/editar-orden-modal";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +32,7 @@ interface OrdenDetallePageProps {
 }
 
 export default async function OrdenDetallePage({ params }: OrdenDetallePageProps) {
+  const profile = await requireModuloAccess("ordenes");
   const { codigo } = await params;
   const orden = await obtenerOrdenPorCodigo(codigo);
 
@@ -38,9 +42,11 @@ export default async function OrdenDetallePage({ params }: OrdenDetallePageProps
 
   const estadoNorm = normalizarEstadoOt(orden.estado);
   const infoEstado = getEstadoOtMetadata(estadoNorm);
+  const puedeEditarOrden =
+    profile.rol === "admin" || tienePermisoModulo(profile, "crear_ot");
 
   return (
-    <div className="space-y-6 pb-16 animate-in fade-in-50 duration-300">
+    <div className="space-y-6 pb-16">
       {/* Botón Volver y Encabezado de la Orden */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-border/60">
         <div className="flex items-center gap-3">
@@ -68,6 +74,10 @@ export default async function OrdenDetallePage({ params }: OrdenDetallePageProps
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {puedeEditarOrden && (
+            <EditarOrdenModal orden={orden} esAdmin={profile.rol === "admin"} />
+          )}
+
           {/* Botón "Liberar a planta" si está en puerta */}
           {estadoNorm === "en_puerta" && (
             <LiberarOrdenBtn ordenId={orden.id} />

@@ -61,6 +61,7 @@ export type ProfileRow = {
   usuario: string;
   rol: RolUsuario;
   activo: boolean;
+  permisos_vistas?: string[] | null;
   created_at: string;
   updated_at: string;
 };

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { obtenerUsuarioActual } from "@/features/auth/actions";
+import { obtenerPermisosUsuario } from "@/config/permisos";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { OperatorHeader } from "@/components/layout/operator-header";
@@ -18,9 +19,13 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  const isOperador = profile.rol === "operador";
+  const permisos = obtenerPermisosUsuario(profile);
+  const soloEstaciones =
+    profile.rol === "operador" &&
+    permisos.length === 1 &&
+    permisos[0] === "areas";
 
-  if (isOperador) {
+  if (soloEstaciones) {
     return (
       <div className="min-h-screen bg-background flex flex-col">
         <OperatorHeader profile={profile} />

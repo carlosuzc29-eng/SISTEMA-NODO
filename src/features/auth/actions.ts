@@ -1,12 +1,16 @@
 "use server";
 
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { brand } from "@/config/brand";
 import { loginSchema, LoginInput } from "./schemas";
 import { RolUsuario, ProfileRow, AreaRow } from "@/types/database";
+import { obtenerRutaInicioUsuario, ModuloSistema } from "@/config/permisos";
 import { redirect } from "next/navigation";
 import { headers, cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 
 export type LoginResult = {
   ok: boolean;
@@ -260,23 +264,69 @@ export async function loginConPin(input: LoginInput): Promise<LoginResult> {
     }
   }
 
-  // 2. Modo Local Dev ultrarrápido (Clave 'loky26' para admin, o PIN 123456)
+  // 2. Modo Local Dev ultrarrápido (lee mockStore.perfiles para soportar usuarios creados/editados por admin)
   if (!authExitoso) {
+    const { mockStore } = await import("@/lib/mock-store");
+    const mockMatched = mockStore.verificarCredencial(usuario, pin);
     const seedUser = SEED_PROFILES[usuario];
-    const claveValida =
+    const claveValidaSeed =
       usuario === "admin"
         ? pin === "loky26" || pin === "123456"
         : pin === "123456";
 
-    if (seedUser && claveValida) {
-      targetProfile = seedUser;
+    const resolvedUser = mockMatched || (seedUser && claveValidaSeed ? seedUser : null);
+
+    if (resolvedUser) {
+      if (!resolvedUser.activo) {
+        return {
+          ok: false,
+          error: "Esta cuenta se encuentra desactivada. Contacta al administrador.",
+        };
+      }
+
+      const assignedIds = mockStore.usuarioAreas
+        .filter((ua) => ua.usuario_id === resolvedUser.id)
+        .map((ua) => ua.area_id);
+      const assignedAreas = mockStore.areas.filter((a) => assignedIds.includes(a.id));
+      const fallbackArea = (resolvedUser as ProfileRow & { areas?: AreaRow | null }).areas || null;
+      const firstArea = assignedAreas[0] || fallbackArea;
+      const areaSlugs =
+        assignedAreas.length > 0
+          ? assignedAreas.map((a) => a.slug)
+          : firstArea?.slug
+          ? [firstArea.slug]
+          : [];
+
+      targetProfile = {
+        ...resolvedUser,
+        areas: firstArea,
+      };
       authExitoso = true;
-      cookieStore.set("nodo26_session", JSON.stringify(seedUser), {
-        httpOnly: true,
-        path: "/",
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24 * 7, // 7 días
+
+      cookieStore.set(
+        "nodo26_session",
+        JSON.stringify({
+          ...targetProfile,
+          areaSlugs,
+        }),
+        {
+          httpOnly: true,
+          path: "/",
+          sameSite: "lax",
+          maxAge: 60 * 60 * 24 * 7, // 7 días
+        }
+      );
+
+      const targetUrl = obtenerRutaInicioUsuario({
+        ...targetProfile,
+        areas_asignadas: assignedAreas.length > 0 ? assignedAreas : firstArea ? [firstArea] : [],
       });
+
+      return {
+        ok: true,
+        redirectUrl: targetUrl,
+        nombreCompleto: targetProfile.nombre_completo,
+      };
     }
   }
 
@@ -294,18 +344,8 @@ export async function loginConPin(input: LoginInput): Promise<LoginResult> {
     };
   }
 
-  // Determinar redirección por rol
-  let targetUrl = "/dashboard";
-  const rol = targetProfile.rol as RolUsuario;
-
-  if (rol === "operador") {
-    const areaSlug = targetProfile.areas?.slug;
-    if (areaSlug) {
-      targetUrl = `/area/${areaSlug}`;
-    } else {
-      targetUrl = `/area/mi-area`;
-    }
-  }
+  // Determinar redirección por rol y permisos
+  const targetUrl = obtenerRutaInicioUsuario(targetProfile);
 
   return {
     ok: true,
@@ -335,10 +375,10 @@ export type UsuarioConAreas = ProfileRow & {
   areas_asignadas?: AreaRow[];
 };
 
-export async function obtenerUsuarioActual(): Promise<{
+export const obtenerUsuarioActual = cache(async (): Promise<{
   profile: UsuarioConAreas | null;
   error?: string;
-}> {
+}> => {
   const cookieStore = await cookies();
   const devSession = cookieStore.get("nodo26_session");
 
@@ -346,8 +386,14 @@ export async function obtenerUsuarioActual(): Promise<{
     try {
       const parsed = JSON.parse(devSession.value) as ProfileRow & { areas?: AreaRow | null };
       const { mockStore } = await import("@/lib/mock-store");
+      const liveProfile = mockStore.perfiles.find((p) => p.id === parsed.id) || parsed;
+
+      if (!liveProfile.activo) {
+        return { profile: null };
+      }
+
       const assignedIds = mockStore.usuarioAreas
-        .filter((ua) => ua.usuario_id === parsed.id)
+        .filter((ua) => ua.usuario_id === liveProfile.id)
         .map((ua) => ua.area_id);
 
       const assignedAreas = mockStore.areas.filter((a) =>
@@ -356,9 +402,10 @@ export async function obtenerUsuarioActual(): Promise<{
 
       return {
         profile: {
-          ...parsed,
-          area: parsed.areas || assignedAreas[0] || null,
-          areas_asignadas: assignedAreas.length > 0 ? assignedAreas : parsed.areas ? [parsed.areas] : [],
+          ...liveProfile,
+          area: assignedAreas[0] || parsed.areas || null,
+          areas_asignadas:
+            assignedAreas.length > 0 ? assignedAreas : parsed.areas ? [parsed.areas] : [],
         },
       };
     } catch {
@@ -418,4 +465,170 @@ export async function obtenerUsuarioActual(): Promise<{
   }
 
   return { profile: null };
+});
+
+export async function crearUsuarioAction(input: {
+  nombre_completo: string;
+  usuario: string;
+  rol: RolUsuario;
+  pin: string;
+  activo?: boolean;
+  permisos_vistas?: ModuloSistema[] | null;
+  areaIds?: string[];
+}): Promise<{ ok: boolean; profile?: UsuarioConAreas; error?: string }> {
+  const { profile: caller } = await obtenerUsuarioActual();
+  if (!caller || caller.rol !== "admin") {
+    return { ok: false, error: "Solo un administrador puede crear usuarios" };
+  }
+
+  if (!input.nombre_completo.trim()) {
+    return { ok: false, error: "El nombre completo es obligatorio" };
+  }
+  const usuarioNorm = input.usuario.trim().toLowerCase().replace(/\s+/g, "_");
+  if (usuarioNorm.length < 2) {
+    return { ok: false, error: "El usuario debe tener al menos 2 caracteres" };
+  }
+  if (!input.pin || input.pin.trim().length < 4) {
+    return { ok: false, error: "El PIN / clave debe tener al menos 4 caracteres" };
+  }
+
+  if (isSupabaseConfigured()) {
+    try {
+      const adminClient = createAdminClient();
+      const emailSintetico = `${usuarioNorm}@${brand.dominioInterno}`;
+      const { data: authCreated, error: authErr } = await adminClient.auth.admin.createUser({
+        email: emailSintetico,
+        password: input.pin.trim(),
+        email_confirm: true,
+      });
+
+      if (!authErr && authCreated.user) {
+        const now = new Date().toISOString();
+        const { data: inserted, error: profErr } = await adminClient
+          .from("profiles")
+          .upsert({
+            id: authCreated.user.id,
+            nombre_completo: input.nombre_completo.trim(),
+            usuario: usuarioNorm,
+            rol: input.rol,
+            activo: input.activo ?? true,
+            permisos_vistas: input.permisos_vistas ?? null,
+            updated_at: now,
+          })
+          .select()
+          .single();
+
+        if (!profErr && inserted) {
+          if (input.areaIds && input.areaIds.length > 0) {
+            await adminClient.from("usuario_areas").insert(
+              input.areaIds.map((areaId) => ({
+                usuario_id: inserted.id,
+                area_id: areaId,
+                created_at: now,
+              }))
+            );
+          }
+          revalidatePath("/configuracion");
+          return {
+            ok: true,
+            profile: { ...(inserted as ProfileRow), areas_asignadas: [], area: null },
+          };
+        }
+      }
+    } catch {
+      // Fallback local
+    }
+  }
+
+  try {
+    const { mockStore } = await import("@/lib/mock-store");
+    const res = mockStore.crearUsuario({
+      nombre_completo: input.nombre_completo,
+      usuario: usuarioNorm,
+      rol: input.rol,
+      pin: input.pin.trim(),
+      activo: input.activo ?? true,
+      permisos_vistas: input.permisos_vistas ?? null,
+      areaIds: input.areaIds || [],
+    });
+    const assignedAreas = mockStore.areas.filter((a) => (input.areaIds || []).includes(a.id));
+    revalidatePath("/configuracion");
+    return {
+      ok: true,
+      profile: {
+        ...res.profile,
+        area: assignedAreas[0] || null,
+        areas_asignadas: assignedAreas,
+      },
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Error al crear usuario";
+    return { ok: false, error: msg };
+  }
+}
+
+export async function actualizarUsuarioAction(
+  id: string,
+  input: {
+    nombre_completo?: string;
+    usuario?: string;
+    rol?: RolUsuario;
+    pin?: string;
+    activo?: boolean;
+    permisos_vistas?: ModuloSistema[] | null;
+  }
+): Promise<{ ok: boolean; profile?: ProfileRow; error?: string }> {
+  const { profile: caller } = await obtenerUsuarioActual();
+  if (!caller || caller.rol !== "admin") {
+    return { ok: false, error: "Solo un administrador puede editar usuarios" };
+  }
+
+  if (caller.id === id && input.activo === false) {
+    return { ok: false, error: "No puedes desactivar tu propia cuenta en sesión" };
+  }
+
+  if (isSupabaseConfigured()) {
+    try {
+      const adminClient = createAdminClient();
+      if (input.pin && input.pin.trim().length >= 4) {
+        await adminClient.auth.admin.updateUserById(id, { password: input.pin.trim() });
+      }
+      const { data: updated, error } = await adminClient
+        .from("profiles")
+        .update({
+          ...(input.nombre_completo !== undefined
+            ? { nombre_completo: input.nombre_completo.trim() }
+            : {}),
+          ...(input.usuario !== undefined
+            ? { usuario: input.usuario.trim().toLowerCase().replace(/\s+/g, "_") }
+            : {}),
+          ...(input.rol !== undefined ? { rol: input.rol } : {}),
+          ...(input.activo !== undefined ? { activo: input.activo } : {}),
+          ...(input.permisos_vistas !== undefined
+            ? { permisos_vistas: input.permisos_vistas }
+            : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id)
+        .select()
+        .single();
+
+      if (!error && updated) {
+        revalidatePath("/configuracion");
+        return { ok: true, profile: updated as ProfileRow };
+      }
+    } catch {
+      // Fallback local
+    }
+  }
+
+  try {
+    const { mockStore } = await import("@/lib/mock-store");
+    const res = mockStore.actualizarUsuario(id, input);
+    revalidatePath("/configuracion");
+    return { ok: true, profile: res.profile };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Error al actualizar usuario";
+    return { ok: false, error: msg };
+  }
 }

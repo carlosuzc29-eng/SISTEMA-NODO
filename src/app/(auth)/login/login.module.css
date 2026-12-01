@@ -37,15 +37,15 @@
   pointer-events: none;
 }
 
-/* Textura de papel + retícula de registro */
+/* Textura sutil de papel sin filtros SVG pesados */
 .grain {
   position: fixed;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  opacity: 0.5;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.08 0 0 0 0 0.07 0 0 0 0 0.1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.35;
+  background-image: radial-gradient(rgba(32, 32, 32, 0.03) 0.5px, transparent 0.5px);
+  background-size: 6px 6px;
 }
 
 .dots {
@@ -330,9 +330,9 @@
   position: relative;
   border-radius: 20px;
   padding: 36px 32px 24px;
-  background: var(--card);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid var(--line);
   box-shadow:
     rgba(18, 43, 165, 0.04) 0px 1px 1px -0.5px,

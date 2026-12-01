@@ -117,7 +117,7 @@ export function LoginCard({ onPulse }: LoginCardProps) {
             router.push(result.redirectUrl);
             router.refresh();
           }
-        }, 850);
+        }, 320);
       });
     },
     [isPending, isSuccess, onPulse, router]

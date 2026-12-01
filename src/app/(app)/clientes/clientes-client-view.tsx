@@ -3,13 +3,13 @@
 import React, { useState, useTransition } from "react";
 import { ClienteRow } from "@/types/database";
 import { OrdenConRelaciones } from "@/features/ordenes/actions";
-import { crearCliente } from "@/features/clientes/actions";
+import { crearCliente, actualizarClienteAction } from "@/features/clientes/actions";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
-import { Users, Plus, Phone, Mail, X, Loader2 } from "lucide-react";
+import { Users, Plus, Phone, Mail, X, Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 
 interface ClientesClientViewProps {
@@ -17,8 +17,13 @@ interface ClientesClientViewProps {
   ordenes: OrdenConRelaciones[];
 }
 
-export function ClientesClientView({ clientes, ordenes }: ClientesClientViewProps) {
+export function ClientesClientView({
+  clientes: clientesIniciales,
+  ordenes,
+}: ClientesClientViewProps) {
+  const [clientes, setClientes] = useState<ClienteRow[]>(clientesIniciales);
   const [modalAbierto, setModalAbierto] = useState(false);
+  const [editandoId, setEditandoId] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
   const [empresa, setEmpresa] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -26,27 +31,58 @@ export function ClientesClientView({ clientes, ordenes }: ClientesClientViewProp
   const [notas, setNotas] = useState("");
   const [isPending, startTransition] = useTransition();
 
-  const handleCrear = (e: React.FormEvent) => {
+  const abrirNuevo = () => {
+    setEditandoId(null);
+    setNombre("");
+    setEmpresa("");
+    setTelefono("");
+    setEmail("");
+    setNotas("");
+    setModalAbierto(true);
+  };
+
+  const abrirEditar = (c: ClienteRow) => {
+    setEditandoId(c.id);
+    setNombre(c.nombre);
+    setEmpresa(c.empresa || "");
+    setTelefono(c.telefono || "");
+    setEmail(c.email || "");
+    setNotas(c.notas || "");
+    setModalAbierto(true);
+  };
+
+  const handleGuardar = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nombre.trim()) return;
 
-    startTransition(async () => {
-      const res = await crearCliente({
-        nombre: nombre.trim(),
-        empresa: empresa.trim() || null,
-        telefono: telefono.trim() || null,
-        email: email.trim() || null,
-        notas: notas.trim() || null,
-      });
+    const payload = {
+      nombre: nombre.trim(),
+      empresa: empresa.trim() || null,
+      telefono: telefono.trim() || null,
+      email: email.trim() || null,
+      notas: notas.trim() || null,
+    };
 
-      if (res.ok) {
+    startTransition(async () => {
+      if (editandoId) {
+        const res = await actualizarClienteAction(editandoId, payload);
+        if (res.ok && res.cliente) {
+          setClientes((prev) =>
+            prev.map((c) => (c.id === editandoId ? res.cliente! : c))
+          );
+          toast.success("Cliente actualizado exitosamente");
+          setModalAbierto(false);
+        } else {
+          toast.error(res.error || "No se pudo actualizar el cliente");
+        }
+        return;
+      }
+
+      const res = await crearCliente(payload);
+      if (res.ok && res.cliente) {
+        setClientes((prev) => [res.cliente!, ...prev]);
         toast.success("Cliente registrado exitosamente");
         setModalAbierto(false);
-        setNombre("");
-        setEmpresa("");
-        setTelefono("");
-        setEmail("");
-        setNotas("");
       } else {
         toast.error(res.error || "No se pudo registrar el cliente");
       }
@@ -54,7 +90,7 @@ export function ClientesClientView({ clientes, ordenes }: ClientesClientViewProp
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in-50 duration-300">
+    <div className="space-y-6">
       {/* Encabezado */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-border/60">
         <div>
@@ -72,7 +108,7 @@ export function ClientesClientView({ clientes, ordenes }: ClientesClientViewProp
         </div>
 
         <Button
-          onClick={() => setModalAbierto(true)}
+          onClick={abrirNuevo}
           className="rounded-xl shadow-sm h-10 font-semibold px-4"
         >
           <Plus className="h-4 w-4 mr-1.5" />
@@ -93,19 +129,31 @@ export function ClientesClientView({ clientes, ordenes }: ClientesClientViewProp
             >
               <CardHeader className="pb-2.5">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <CardTitle className="text-sm font-semibold text-foreground">
+                  <div className="min-w-0">
+                    <CardTitle className="text-sm font-semibold text-foreground truncate">
                       {c.empresa || c.nombre}
                     </CardTitle>
                     {c.empresa && (
-                      <CardDescription className="text-xs text-muted-foreground mt-0.5">
+                      <CardDescription className="text-xs text-muted-foreground mt-0.5 truncate">
                         Contacto: {c.nombre}
                       </CardDescription>
                     )}
                   </div>
-                  <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
-                    {ordenesCliente.length} {ordenesCliente.length === 1 ? "OT" : "OTs"}
-                  </Badge>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+                      {ordenesCliente.length} {ordenesCliente.length === 1 ? "OT" : "OTs"}
+                    </Badge>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => abrirEditar(c)}
+                      title="Editar cliente"
+                      className="h-7 w-7 rounded-lg"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
 
@@ -162,13 +210,13 @@ export function ClientesClientView({ clientes, ordenes }: ClientesClientViewProp
         })}
       </div>
 
-      {/* Modal para Crear Cliente */}
+      {/* Modal para Crear / Editar Cliente */}
       {modalAbierto && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-card rounded-xl border border-border/80 p-5 max-w-md w-full shadow-lg space-y-4 card-highlight">
             <div className="flex items-center justify-between pb-2 border-b border-border/60">
               <h3 className="font-bold text-lg text-foreground">
-                Registrar Nuevo Cliente
+                {editandoId ? "Editar Cliente" : "Registrar Nuevo Cliente"}
               </h3>
               <button
                 type="button"
@@ -179,7 +227,7 @@ export function ClientesClientView({ clientes, ordenes }: ClientesClientViewProp
               </button>
             </div>
 
-            <form onSubmit={handleCrear} className="space-y-3">
+            <form onSubmit={handleGuardar} className="space-y-3">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-muted-foreground">
                   Nombre del Contacto *
@@ -250,6 +298,8 @@ export function ClientesClientView({ clientes, ordenes }: ClientesClientViewProp
                       <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
                       Guardando...
                     </>
+                  ) : editandoId ? (
+                    "Actualizar Cliente"
                   ) : (
                     "Guardar Cliente"
                   )}

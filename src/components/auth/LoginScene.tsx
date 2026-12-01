@@ -30,7 +30,7 @@ export const LoginScene = forwardRef<LoginSceneHandle, { className?: string }>(
         antialias: true,
         alpha: true,
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 
       const PAPER = 0xffffff;
       const scene = new THREE.Scene();
@@ -71,7 +71,7 @@ export const LoginScene = forwardRef<LoginSceneHandle, { className?: string }>(
       ];
 
       torusConfigs.forEach(([col, rot], i) => {
-        const geo = trackDisposable(new THREE.TorusGeometry(3.1, 0.045, 12, 180));
+        const geo = trackDisposable(new THREE.TorusGeometry(3.1, 0.045, 10, 96));
         const mat = trackDisposable(
           new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92 })
         );
@@ -193,7 +193,7 @@ export const LoginScene = forwardRef<LoginSceneHandle, { className?: string }>(
       }
 
       // Puntos de semitono
-      const N = 900;
+      const N = 450;
       const pos = new Float32Array(N * 3);
       const col = new Float32Array(N * 3);
       const pal = [C, M, Y, K].map((c) => new THREE.Color(c));

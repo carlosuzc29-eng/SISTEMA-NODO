@@ -1,12 +1,12 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { obtenerUsuarioActual } from "@/features/auth/actions";
+import { requireModuloAccess } from "@/features/auth/guards";
 import { obtenerAreas, obtenerMotivosPausa } from "@/features/tipos-trabajo/actions";
 import { obtenerOrdenes, obtenerProveedores, OrdenConRelaciones } from "@/features/ordenes/actions";
 import { KanbanBoard } from "@/components/areas/kanban-board";
 import { Badge } from "@/components/ui/badge";
 import { mockStore } from "@/lib/mock-store";
-import { OrdenEtapaRow, AreaRow } from "@/types/database";
+import { OrdenEtapaRow } from "@/types/database";
 import { cn } from "@/lib/utils";
 import { Layers } from "lucide-react";
 
@@ -17,6 +17,7 @@ interface AreaPageProps {
 }
 
 export default async function AreaPage({ params }: AreaPageProps) {
+  const profile = await requireModuloAccess("areas");
   const { slug } = await params;
   const [areas, motivosPausa, todasLasOrdenes, proveedores] = await Promise.all([
     obtenerAreas(),
@@ -29,8 +30,6 @@ export default async function AreaPage({ params }: AreaPageProps) {
   if (!area) {
     notFound();
   }
-
-  const { profile } = await obtenerUsuarioActual();
 
   // Validación de seguridad para Operadores: verificar si el área está entre sus áreas asignadas
   const misAreas =
@@ -65,10 +64,10 @@ export default async function AreaPage({ params }: AreaPageProps) {
   const mostrarSelectorAreas = misAreas.length > 1;
 
   return (
-    <div className="space-y-6 animate-in fade-in-50 duration-300">
+    <div className="space-y-6">
       {/* Selector de Áreas si el usuario tiene múltiples áreas asignadas o es Supervisor/Admin */}
       {mostrarSelectorAreas && (
-        <div className="bg-card/70 backdrop-blur-md rounded-2xl border border-border/80 p-3 shadow-xs space-y-2">
+        <div className="bg-card rounded-2xl border border-border/80 p-3 shadow-xs space-y-2">
           <div className="flex items-center justify-between px-1">
             <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
               <Layers className="h-3.5 w-3.5" />

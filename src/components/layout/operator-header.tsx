@@ -16,7 +16,7 @@ export function OperatorHeader({ profile }: OperatorHeaderProps) {
   const areaColor = area?.color_hex || brand.colorPrimario;
 
   return (
-    <header className="h-16 border-b border-border/60 bg-card/85 backdrop-blur-xl sticky top-0 z-30 px-4 sm:px-8 flex items-center justify-between shadow-xs card-highlight">
+    <header className="h-16 border-b border-border/60 bg-card/95 sticky top-0 z-30 px-4 sm:px-8 flex items-center justify-between shadow-xs card-highlight">
       {/* Información del Área Asignada */}
       <div className="flex items-center gap-3.5">
         <div

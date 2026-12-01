@@ -1,9 +1,14 @@
-import { obtenerAreas, obtenerTiposTrabajo, obtenerMotivosPausa } from "@/features/tipos-trabajo/actions";
+import {
+  obtenerTodasLasAreas,
+  obtenerTodosLosTiposTrabajo,
+  obtenerTodosLosMotivosPausa,
+} from "@/features/tipos-trabajo/actions";
 import {
   obtenerAcabados,
   obtenerProveedores,
   obtenerUsuariosConAreas,
 } from "@/features/ordenes/actions";
+import { requireModuloAccess } from "@/features/auth/guards";
 import { ConfiguracionClientView } from "./configuracion-client-view";
 
 export const dynamic = "force-dynamic";
@@ -13,11 +18,13 @@ export const metadata = {
 };
 
 export default async function ConfiguracionPage() {
+  await requireModuloAccess("configuracion");
+
   const [areas, tiposTrabajo, motivosPausa, acabados, proveedores, usuariosConAreas] =
     await Promise.all([
-      obtenerAreas(),
-      obtenerTiposTrabajo(),
-      obtenerMotivosPausa(),
+      obtenerTodasLasAreas(),
+      obtenerTodosLosTiposTrabajo(),
+      obtenerTodosLosMotivosPausa(),
       obtenerAcabados(),
       obtenerProveedores(),
       obtenerUsuariosConAreas(),

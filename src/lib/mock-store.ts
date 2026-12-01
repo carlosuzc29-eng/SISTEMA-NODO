@@ -1071,6 +1071,16 @@ export const INITIAL_PROFILES: ProfileRow[] = [
 class DataStore {
   areas: AreaRow[] = [...INITIAL_AREAS];
   perfiles: ProfileRow[] = [...INITIAL_PROFILES];
+  credenciales: Record<string, string> = {
+    admin: "loky26",
+    recepcion: "123456",
+    supervisor: "123456",
+    op_diseno: "123456",
+    op_impresion: "123456",
+    op_troquelado: "123456",
+    op_corte: "123456",
+    op_logistica: "123456",
+  };
   motivosPausa: MotivoPausaRow[] = [...INITIAL_MOTIVOS_PAUSA];
   clientes: ClienteRow[] = [...INITIAL_CLIENTES];
   tiposTrabajo: TipoTrabajoRow[] = [...INITIAL_TIPOS_TRABAJO];
@@ -2059,12 +2069,200 @@ class DataStore {
     Object.assign(item, data, { updated_at: new Date().toISOString() });
     return { ok: true, proveedor: item };
   }
+
+  verificarCredencial(usuario: string, pin: string): ProfileRow | null {
+    const uNorm = usuario.trim().toLowerCase();
+    const aliasMap: Record<string, string> = {
+      diseno: "op_diseno",
+      impresion: "op_impresion",
+      troquelado: "op_troquelado",
+      corte: "op_corte",
+      logistica: "op_logistica",
+    };
+    const resolvedUser = aliasMap[uNorm] || uNorm;
+    const profile = this.perfiles.find((p) => p.usuario.toLowerCase() === resolvedUser);
+    if (!profile) return null;
+
+    const storedPin = this.credenciales[profile.usuario.toLowerCase()] || "123456";
+    const esValido =
+      profile.usuario === "admin"
+        ? pin === storedPin || pin === "123456"
+        : pin === storedPin;
+
+    return esValido ? profile : null;
+  }
+
+  crearUsuario(data: {
+    nombre_completo: string;
+    usuario: string;
+    rol: ProfileRow["rol"];
+    pin: string;
+    activo?: boolean;
+    permisos_vistas?: string[] | null;
+    areaIds?: string[];
+  }) {
+    const usuarioNorm = data.usuario.trim().toLowerCase().replace(/\s+/g, "_");
+    if (!usuarioNorm) throw new Error("El nombre de usuario es obligatorio");
+    if (this.perfiles.some((p) => p.usuario.toLowerCase() === usuarioNorm)) {
+      throw new Error(`El usuario @${usuarioNorm} ya existe`);
+    }
+
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    const nuevo: ProfileRow = {
+      id,
+      nombre_completo: data.nombre_completo.trim(),
+      usuario: usuarioNorm,
+      rol: data.rol,
+      activo: data.activo ?? true,
+      permisos_vistas: data.permisos_vistas ?? null,
+      created_at: now,
+      updated_at: now,
+    };
+
+    this.perfiles.push(nuevo);
+    this.credenciales[usuarioNorm] = data.pin || "123456";
+
+    if (data.areaIds && data.areaIds.length > 0) {
+      data.areaIds.forEach((areaId) => {
+        this.usuarioAreas.push({ usuario_id: id, area_id: areaId, created_at: now });
+      });
+    }
+
+    return { ok: true, profile: nuevo };
+  }
+
+  actualizarUsuario(
+    id: string,
+    data: Partial<Pick<ProfileRow, "nombre_completo" | "usuario" | "rol" | "activo" | "permisos_vistas">> & {
+      pin?: string;
+    }
+  ) {
+    const profile = this.perfiles.find((p) => p.id === id);
+    if (!profile) throw new Error("Usuario no encontrado");
+
+    const oldUsuario = profile.usuario.toLowerCase();
+    if (data.usuario) {
+      const nextUser = data.usuario.trim().toLowerCase().replace(/\s+/g, "_");
+      if (
+        nextUser !== oldUsuario &&
+        this.perfiles.some((p) => p.id !== id && p.usuario.toLowerCase() === nextUser)
+      ) {
+        throw new Error(`El usuario @${nextUser} ya está en uso`);
+      }
+      if (nextUser !== oldUsuario) {
+        this.credenciales[nextUser] = this.credenciales[oldUsuario] || "123456";
+        delete this.credenciales[oldUsuario];
+      }
+      profile.usuario = nextUser;
+    }
+
+    if (data.nombre_completo !== undefined) profile.nombre_completo = data.nombre_completo.trim();
+    if (data.rol !== undefined) profile.rol = data.rol;
+    if (data.activo !== undefined) profile.activo = data.activo;
+    if (data.permisos_vistas !== undefined) profile.permisos_vistas = data.permisos_vistas;
+    if (data.pin && data.pin.trim().length >= 4) {
+      this.credenciales[profile.usuario.toLowerCase()] = data.pin.trim();
+    }
+
+    profile.updated_at = new Date().toISOString();
+    return { ok: true, profile };
+  }
+
+  crearArea(data: {
+    nombre: string;
+    color_hex?: string;
+    fase: AreaRow["fase"];
+    orden?: number;
+    tipo_espera?: AreaRow["tipo_espera"];
+  }) {
+    const now = new Date().toISOString();
+    const slugBase = data.nombre
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const slug = this.areas.some((a) => a.slug === slugBase)
+      ? `${slugBase}-${Date.now().toString().slice(-4)}`
+      : slugBase || `area-${Date.now().toString().slice(-4)}`;
+
+    const nueva: AreaRow = {
+      id: crypto.randomUUID(),
+      nombre: data.nombre.trim(),
+      slug,
+      color_hex: data.color_hex || "#3B82F6",
+      icono_lucide: "Layers",
+      orden: data.orden ?? this.areas.length + 1,
+      fase: data.fase,
+      tipo_espera: data.tipo_espera ?? null,
+      requiere_aprobacion_cliente: false,
+      es_control_calidad: false,
+      es_despacho: false,
+      es_condicional: false,
+      activa: true,
+      created_at: now,
+      updated_at: now,
+    };
+    this.areas.push(nueva);
+    return { ok: true, area: nueva };
+  }
+
+  actualizarArea(id: string, data: Partial<Omit<AreaRow, "id" | "created_at">>) {
+    const area = this.areas.find((a) => a.id === id);
+    if (!area) throw new Error("Área no encontrada");
+    Object.assign(area, data, { updated_at: new Date().toISOString() });
+    return { ok: true, area };
+  }
+
+  actualizarTipoTrabajo(id: string, data: Partial<Omit<TipoTrabajoRow, "id" | "created_at">>) {
+    const tipo = this.tiposTrabajo.find((t) => t.id === id);
+    if (!tipo) throw new Error("Tipo de trabajo no encontrado");
+    Object.assign(tipo, data, { updated_at: new Date().toISOString() });
+    return { ok: true, tipo };
+  }
+
+  crearMotivoPausa(texto: string) {
+    const now = new Date().toISOString();
+    const nuevo: MotivoPausaRow = {
+      id: crypto.randomUUID(),
+      texto: texto.trim(),
+      activo: true,
+      created_at: now,
+      updated_at: now,
+    };
+    this.motivosPausa.push(nuevo);
+    return { ok: true, motivo: nuevo };
+  }
+
+  actualizarMotivoPausa(id: string, data: Partial<Pick<MotivoPausaRow, "texto" | "activo">>) {
+    const motivo = this.motivosPausa.find((m) => m.id === id);
+    if (!motivo) throw new Error("Motivo no encontrado");
+    Object.assign(motivo, data, { updated_at: new Date().toISOString() });
+    return { ok: true, motivo };
+  }
+
+  actualizarCliente(id: string, data: Partial<Omit<ClienteRow, "id" | "created_at">>) {
+    const cliente = this.clientes.find((c) => c.id === id);
+    if (!cliente) throw new Error("Cliente no encontrado");
+    Object.assign(cliente, data, { updated_at: new Date().toISOString() });
+    return { ok: true, cliente };
+  }
+
+  actualizarOrden(id: string, data: Partial<Omit<OrdenRow, "id" | "codigo" | "created_at">>) {
+    const orden = this.ordenes.find((o) => o.id === id);
+    if (!orden) throw new Error("Orden no encontrada");
+    Object.assign(orden, data, { updated_at: new Date().toISOString() });
+    return { ok: true, orden };
+  }
 }
 
 // Instancia singleton para desarrollo
 const globalForStore = global as unknown as { mockStore?: DataStore };
 export const mockStore =
-  globalForStore.mockStore && typeof globalForStore.mockStore.obtenerAprobacionPorToken === "function"
+  globalForStore.mockStore &&
+  typeof globalForStore.mockStore.obtenerAprobacionPorToken === "function" &&
+  typeof globalForStore.mockStore.crearUsuario === "function"
     ? globalForStore.mockStore
     : (globalForStore.mockStore = new DataStore());
 if (process.env.NODE_ENV !== "production") globalForStore.mockStore = mockStore;

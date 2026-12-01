@@ -11,38 +11,48 @@ import {
   Users,
   BarChart3,
   Settings,
+  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { brand } from "@/config/brand";
-import { ProfileRow } from "@/types/database";
+import { obtenerPermisosUsuario } from "@/config/permisos";
+import { AreaRow, ProfileRow } from "@/types/database";
 
 interface SidebarProps {
-  profile: ProfileRow;
+  profile: ProfileRow & { area?: AreaRow | null; areas_asignadas?: AreaRow[] };
 }
 
 export function Sidebar({ profile }: SidebarProps) {
   const pathname = usePathname();
-  const isAdmin = profile.rol === "admin";
-  const isSupervisor = profile.rol === "supervisor";
+  const permisos = new Set(obtenerPermisosUsuario(profile));
+  const areaSlugInicial =
+    profile.areas_asignadas?.[0]?.slug || profile.area?.slug || "diseno-arte-final";
 
   const seccionProduccion = [
     {
       label: "Dashboard",
       href: "/dashboard",
       icon: LayoutDashboard,
-      visible: true,
+      visible: permisos.has("dashboard"),
     },
     {
       label: "Órdenes de Trabajo",
       href: "/ordenes",
       icon: FileSpreadsheet,
-      visible: true,
+      visible: permisos.has("ordenes"),
+    },
+    {
+      label: "Estaciones",
+      href: `/area/${areaSlugInicial}`,
+      matchPrefix: "/area",
+      icon: Layers,
+      visible: permisos.has("areas"),
     },
     {
       label: "Despachos",
       href: "/despachos",
       icon: Truck,
-      visible: true,
+      visible: permisos.has("despachos"),
     },
   ];
 
@@ -51,25 +61,31 @@ export function Sidebar({ profile }: SidebarProps) {
       label: "Clientes",
       href: "/clientes",
       icon: Users,
-      visible: true,
+      visible: permisos.has("clientes"),
     },
     {
       label: "Reportes y Tiempos",
       href: "/reportes",
       icon: BarChart3,
-      visible: isAdmin || isSupervisor,
+      visible: permisos.has("reportes"),
     },
     {
       label: "Configuración",
       href: "/configuracion",
       icon: Settings,
-      visible: isAdmin,
+      visible: permisos.has("configuracion"),
     },
   ];
 
   const renderNavGroup = (
     title: string,
-    items: typeof seccionProduccion
+    items: Array<{
+      label: string;
+      href: string;
+      matchPrefix?: string;
+      icon: typeof LayoutDashboard;
+      visible: boolean;
+    }>
   ) => {
     const visibleItems = items.filter((item) => item.visible);
     if (visibleItems.length === 0) return null;
@@ -83,7 +99,8 @@ export function Sidebar({ profile }: SidebarProps) {
           const Icon = item.icon;
           const isActive =
             pathname === item.href ||
-            (item.href !== "/dashboard" && pathname.startsWith(item.href));
+            (item.matchPrefix && pathname.startsWith(item.matchPrefix)) ||
+            (item.href !== "/dashboard" && !item.matchPrefix && pathname.startsWith(item.href));
 
           return (
             <Link

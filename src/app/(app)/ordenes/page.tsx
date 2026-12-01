@@ -1,5 +1,6 @@
 import { obtenerOrdenes } from "@/features/ordenes/actions";
 import { obtenerAreas } from "@/features/tipos-trabajo/actions";
+import { requireModuloAccess } from "@/features/auth/guards";
 import { OtTable } from "@/components/ordenes/ot-table";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -12,13 +13,14 @@ export const metadata = {
 };
 
 export default async function OrdenesPage() {
+  await requireModuloAccess("ordenes");
   const [ordenes, areas] = await Promise.all([
     obtenerOrdenes(),
     obtenerAreas(),
   ]);
 
   return (
-    <div className="space-y-6 animate-in fade-in-50 duration-300">
+    <div className="space-y-6">
       {/* Encabezado */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-border/60">
         <div>

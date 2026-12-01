@@ -7,8 +7,12 @@ import {
   MotivoPausaRow,
   AcabadoRow,
   ProveedorRow,
-  ProfileRow,
 } from "@/types/database";
+import {
+  MODULOS_SISTEMA,
+  ModuloSistema,
+  obtenerPermisosUsuario,
+} from "@/config/permisos";
 import { RouteBuilder } from "@/components/ordenes/route-builder";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -27,12 +31,21 @@ import {
   Truck,
   Phone,
   Clock,
-  Sliders,
   Building2,
   Check,
+  Pencil,
+  UserPlus,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
-import { crearTipoTrabajo } from "@/features/tipos-trabajo/actions";
+import {
+  crearTipoTrabajo,
+  actualizarTipoTrabajoAction,
+  crearAreaAction,
+  actualizarAreaAction,
+  crearMotivoPausaAction,
+  actualizarMotivoPausaAction,
+} from "@/features/tipos-trabajo/actions";
 import {
   actualizarAreaFlagsAction,
   asignarAreasUsuarioAction,
@@ -41,11 +54,10 @@ import {
   crearProveedorAction,
   actualizarProveedorAction,
 } from "@/features/ordenes/actions";
+import { actualizarUsuarioAction } from "@/features/auth/actions";
+import { UsuarioModal, UsuarioConAreasItem } from "./usuario-modal";
 
-export type UsuarioConAreas = ProfileRow & {
-  area?: AreaRow | null;
-  areas_asignadas: AreaRow[];
-};
+export type UsuarioConAreas = UsuarioConAreasItem;
 
 interface ConfiguracionClientViewProps {
   areas: AreaRow[];
@@ -58,43 +70,120 @@ interface ConfiguracionClientViewProps {
 
 export function ConfiguracionClientView({
   areas: areasIniciales,
-  tiposTrabajo,
-  motivosPausa,
+  tiposTrabajo: tiposIniciales,
+  motivosPausa: motivosIniciales,
   acabados: acabadosIniciales,
   proveedores: proveedoresIniciales,
   usuariosConAreas: usuariosIniciales,
 }: ConfiguracionClientViewProps) {
   const [tabActiva, setTabActiva] = useState<
     "areas" | "usuarios" | "acabados" | "proveedores" | "tipos" | "motivos"
-  >("areas");
+  >("usuarios");
 
   // Estados locales optimistas
   const [areas, setAreas] = useState<AreaRow[]>(areasIniciales);
+  const [tiposTrabajo, setTiposTrabajo] = useState<TipoTrabajoRow[]>(tiposIniciales);
+  const [motivosPausa, setMotivosPausa] = useState<MotivoPausaRow[]>(motivosIniciales);
   const [acabados, setAcabados] = useState<AcabadoRow[]>(acabadosIniciales);
   const [proveedores, setProveedores] = useState<ProveedorRow[]>(proveedoresIniciales);
   const [usuarios, setUsuarios] = useState<UsuarioConAreas[]>(usuariosIniciales);
 
-  // Modales
-  const [modalTipoAbierto, setModalTipoAbierto] = useState(false);
-  const [modalAcabadoAbierto, setModalAcabadoAbierto] = useState(false);
-  const [modalProveedorAbierto, setModalProveedorAbierto] = useState(false);
+  // Modal Usuario
+  const [modalUsuarioOpen, setModalUsuarioOpen] = useState(false);
+  const [usuarioEditando, setUsuarioEditando] = useState<UsuarioConAreas | null>(null);
 
-  // Formulario Tipo de Trabajo
+  // Modal Área
+  const [modalAreaOpen, setModalAreaOpen] = useState(false);
+  const [areaEditando, setAreaEditando] = useState<AreaRow | null>(null);
+  const [areaNombre, setAreaNombre] = useState("");
+  const [areaColor, setAreaColor] = useState("#3B82F6");
+  const [areaFase, setAreaFase] = useState<AreaRow["fase"]>("prensa");
+  const [areaOrden, setAreaOrden] = useState("1");
+  const [areaActiva, setAreaActiva] = useState(true);
+
+  // Modal Tipo de Trabajo
+  const [modalTipoAbierto, setModalTipoAbierto] = useState(false);
+  const [tipoEditando, setTipoEditando] = useState<TipoTrabajoRow | null>(null);
   const [nombreTipo, setNombreTipo] = useState("");
   const [descTipo, setDescTipo] = useState("");
   const [rutaTipo, setRutaTipo] = useState<string[]>(areas.map((a) => a.id));
+  const [activoTipo, setActivoTipo] = useState(true);
 
-  // Formulario Acabado
+  // Modal Acabado
+  const [modalAcabadoAbierto, setModalAcabadoAbierto] = useState(false);
+  const [acabadoEditando, setAcabadoEditando] = useState<AcabadoRow | null>(null);
   const [nombreAcabado, setNombreAcabado] = useState("");
 
-  // Formulario Proveedor
+  // Modal Proveedor
+  const [modalProveedorAbierto, setModalProveedorAbierto] = useState(false);
+  const [proveedorEditando, setProveedorEditando] = useState<ProveedorRow | null>(null);
   const [nombreProveedor, setNombreProveedor] = useState("");
   const [telefonoProveedor, setTelefonoProveedor] = useState("");
   const [tipoProveedor, setTipoProveedor] = useState<ProveedorRow["tipo"]>("otros");
 
+  // Modal Motivo de Pausa
+  const [modalMotivoAbierto, setModalMotivoAbierto] = useState(false);
+  const [motivoEditando, setMotivoEditando] = useState<MotivoPausaRow | null>(null);
+  const [textoMotivo, setTextoMotivo] = useState("");
+
   const [isPending, startTransition] = useTransition();
 
+  // ---------------------------------------------------------------------------
   // Handlers para Áreas
+  // ---------------------------------------------------------------------------
+  const abrirModalArea = (area: AreaRow | null) => {
+    setAreaEditando(area);
+    setAreaNombre(area?.nombre || "");
+    setAreaColor(area?.color_hex || "#3B82F6");
+    setAreaFase(area?.fase || "prensa");
+    setAreaOrden(String(area?.orden ?? areas.length + 1));
+    setAreaActiva(area ? area.activa : true);
+    setModalAreaOpen(true);
+  };
+
+  const handleGuardarArea = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!areaNombre.trim()) return;
+
+    startTransition(async () => {
+      if (areaEditando) {
+        const res = await actualizarAreaAction(areaEditando.id, {
+          nombre: areaNombre.trim(),
+          color_hex: areaColor,
+          fase: areaFase,
+          orden: Number(areaOrden) || areaEditando.orden,
+          activa: areaActiva,
+        });
+        if (res.ok && res.area) {
+          setAreas((prev) =>
+            prev
+              .map((a) => (a.id === areaEditando.id ? res.area! : a))
+              .sort((a, b) => a.orden - b.orden)
+          );
+          toast.success("Estación actualizada");
+          setModalAreaOpen(false);
+        } else {
+          toast.error(res.error || "No se pudo actualizar la estación");
+        }
+        return;
+      }
+
+      const res = await crearAreaAction({
+        nombre: areaNombre.trim(),
+        color_hex: areaColor,
+        fase: areaFase,
+        orden: Number(areaOrden) || areas.length + 1,
+      });
+      if (res.ok && res.area) {
+        setAreas((prev) => [...prev, res.area!].sort((a, b) => a.orden - b.orden));
+        toast.success("Nueva estación creada");
+        setModalAreaOpen(false);
+      } else {
+        toast.error(res.error || "No se pudo crear la estación");
+      }
+    });
+  };
+
   const handleToggleAreaFlag = async (
     areaId: string,
     flag: "es_control_calidad" | "es_despacho" | "es_condicional" | "requiere_aprobacion_cliente",
@@ -110,7 +199,6 @@ export function ConfiguracionClientView({
       toast.success("Área actualizada correctamente");
     } else {
       toast.error(res.error || "Error al actualizar flag");
-      // revert
       setAreas((prev) =>
         prev.map((a) => (a.id === areaId ? { ...a, [flag]: valorActual } : a))
       );
@@ -136,7 +224,57 @@ export function ConfiguracionClientView({
     }
   };
 
-  // Handlers para Usuarios y Áreas
+  // ---------------------------------------------------------------------------
+  // Handlers para Usuarios, Vistas y Áreas
+  // ---------------------------------------------------------------------------
+  const handleToggleUsuarioActivo = async (u: UsuarioConAreas) => {
+    const nuevoEstado = !u.activo;
+    setUsuarios((prev) =>
+      prev.map((item) => (item.id === u.id ? { ...item, activo: nuevoEstado } : item))
+    );
+
+    const res = await actualizarUsuarioAction(u.id, { activo: nuevoEstado });
+    if (res.ok) {
+      toast.success(nuevoEstado ? "Usuario activado" : "Usuario desactivado");
+    } else {
+      toast.error(res.error || "No se pudo cambiar el estado");
+      setUsuarios((prev) =>
+        prev.map((item) => (item.id === u.id ? { ...item, activo: u.activo } : item))
+      );
+    }
+  };
+
+  const handleToggleUsuarioVista = async (u: UsuarioConAreas, modulo: ModuloSistema) => {
+    if (u.rol === "admin" && modulo === "configuracion") {
+      toast.info("El administrador siempre conserva acceso a Configuración");
+      return;
+    }
+
+    const actuales = obtenerPermisosUsuario(u);
+    const nuevas = actuales.includes(modulo)
+      ? actuales.filter((m) => m !== modulo)
+      : [...actuales, modulo];
+
+    const prevPermisos = u.permisos_vistas;
+    setUsuarios((prev) =>
+      prev.map((item) =>
+        item.id === u.id ? { ...item, permisos_vistas: nuevas } : item
+      )
+    );
+
+    const res = await actualizarUsuarioAction(u.id, { permisos_vistas: nuevas });
+    if (res.ok) {
+      toast.success(`Vistas actualizadas para ${u.nombre_completo}`);
+    } else {
+      toast.error(res.error || "Error al guardar permisos");
+      setUsuarios((prev) =>
+        prev.map((item) =>
+          item.id === u.id ? { ...item, permisos_vistas: prevPermisos } : item
+        )
+      );
+    }
+  };
+
   const handleToggleUsuarioArea = async (usuarioId: string, areaId: string) => {
     const usuario = usuarios.find((u) => u.id === usuarioId);
     if (!usuario) return;
@@ -165,12 +303,38 @@ export function ConfiguracionClientView({
     }
   };
 
+  // ---------------------------------------------------------------------------
   // Handlers para Acabados
-  const handleCrearAcabado = async (e: React.FormEvent) => {
+  // ---------------------------------------------------------------------------
+  const abrirModalAcabado = (acabado: AcabadoRow | null) => {
+    setAcabadoEditando(acabado);
+    setNombreAcabado(acabado?.nombre || "");
+    setModalAcabadoAbierto(true);
+  };
+
+  const handleGuardarAcabado = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nombreAcabado.trim()) return;
 
     startTransition(async () => {
+      if (acabadoEditando) {
+        const res = await actualizarAcabadoAction(acabadoEditando.id, {
+          nombre: nombreAcabado.trim(),
+        });
+        if (res.ok) {
+          setAcabados((prev) =>
+            prev.map((a) =>
+              a.id === acabadoEditando.id ? { ...a, nombre: nombreAcabado.trim() } : a
+            )
+          );
+          toast.success("Acabado actualizado");
+          setModalAcabadoAbierto(false);
+        } else {
+          toast.error(res.error || "No se pudo actualizar el acabado");
+        }
+        return;
+      }
+
       const res = await crearAcabadoAction({ nombre: nombreAcabado.trim() });
       if (res.ok) {
         toast.success("Acabado creado exitosamente");
@@ -205,12 +369,49 @@ export function ConfiguracionClientView({
     }
   };
 
+  // ---------------------------------------------------------------------------
   // Handlers para Proveedores
-  const handleCrearProveedor = async (e: React.FormEvent) => {
+  // ---------------------------------------------------------------------------
+  const abrirModalProveedor = (p: ProveedorRow | null) => {
+    setProveedorEditando(p);
+    setNombreProveedor(p?.nombre || "");
+    setTelefonoProveedor(p?.telefono || "");
+    setTipoProveedor(p?.tipo || "otros");
+    setModalProveedorAbierto(true);
+  };
+
+  const handleGuardarProveedor = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nombreProveedor.trim()) return;
 
     startTransition(async () => {
+      if (proveedorEditando) {
+        const res = await actualizarProveedorAction(proveedorEditando.id, {
+          nombre: nombreProveedor.trim(),
+          telefono: telefonoProveedor.trim() || null,
+          tipo: tipoProveedor,
+        });
+        if (res.ok) {
+          setProveedores((prev) =>
+            prev.map((p) =>
+              p.id === proveedorEditando.id
+                ? {
+                    ...p,
+                    nombre: nombreProveedor.trim(),
+                    telefono: telefonoProveedor.trim() || null,
+                    tipo: tipoProveedor,
+                  }
+                : p
+            )
+          );
+          toast.success("Proveedor actualizado");
+          setModalProveedorAbierto(false);
+        } else {
+          toast.error(res.error || "No se pudo actualizar el proveedor");
+        }
+        return;
+      }
+
       const res = await crearProveedorAction({
         nombre: nombreProveedor.trim(),
         telefono: telefonoProveedor.trim() || null,
@@ -253,19 +454,50 @@ export function ConfiguracionClientView({
     }
   };
 
+  // ---------------------------------------------------------------------------
   // Handlers para Tipo de Trabajo
-  const handleCrearTipo = (e: React.FormEvent) => {
+  // ---------------------------------------------------------------------------
+  const abrirModalTipo = (tipo: TipoTrabajoRow | null) => {
+    setTipoEditando(tipo);
+    setNombreTipo(tipo?.nombre || "");
+    setDescTipo(tipo?.descripcion || "");
+    setRutaTipo(tipo?.ruta || areas.map((a) => a.id));
+    setActivoTipo(tipo ? tipo.activo : true);
+    setModalTipoAbierto(true);
+  };
+
+  const handleGuardarTipo = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nombreTipo.trim()) return;
 
     startTransition(async () => {
+      if (tipoEditando) {
+        const res = await actualizarTipoTrabajoAction(tipoEditando.id, {
+          nombre: nombreTipo.trim(),
+          descripcion: descTipo.trim() || null,
+          ruta: rutaTipo,
+          activo: activoTipo,
+        });
+        if (res.ok && res.tipo) {
+          setTiposTrabajo((prev) =>
+            prev.map((t) => (t.id === tipoEditando.id ? res.tipo! : t))
+          );
+          toast.success("Tipo de trabajo actualizado");
+          setModalTipoAbierto(false);
+        } else {
+          toast.error(res.error || "No se pudo actualizar el tipo de trabajo");
+        }
+        return;
+      }
+
       const res = await crearTipoTrabajo({
         nombre: nombreTipo.trim(),
         descripcion: descTipo.trim() || null,
         ruta: rutaTipo,
       });
 
-      if (res.ok) {
+      if (res.ok && res.tipo) {
+        setTiposTrabajo((prev) => [...prev, res.tipo!]);
         toast.success("Tipo de trabajo creado exitosamente");
         setModalTipoAbierto(false);
         setNombreTipo("");
@@ -276,8 +508,65 @@ export function ConfiguracionClientView({
     });
   };
 
+  // ---------------------------------------------------------------------------
+  // Handlers para Motivos de Pausa
+  // ---------------------------------------------------------------------------
+  const abrirModalMotivo = (m: MotivoPausaRow | null) => {
+    setMotivoEditando(m);
+    setTextoMotivo(m?.texto || "");
+    setModalMotivoAbierto(true);
+  };
+
+  const handleGuardarMotivo = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!textoMotivo.trim()) return;
+
+    startTransition(async () => {
+      if (motivoEditando) {
+        const res = await actualizarMotivoPausaAction(motivoEditando.id, {
+          texto: textoMotivo.trim(),
+        });
+        if (res.ok && res.motivo) {
+          setMotivosPausa((prev) =>
+            prev.map((m) => (m.id === motivoEditando.id ? res.motivo! : m))
+          );
+          toast.success("Motivo de pausa actualizado");
+          setModalMotivoAbierto(false);
+        } else {
+          toast.error(res.error || "No se pudo actualizar el motivo");
+        }
+        return;
+      }
+
+      const res = await crearMotivoPausaAction(textoMotivo.trim());
+      if (res.ok && res.motivo) {
+        setMotivosPausa((prev) => [...prev, res.motivo!]);
+        toast.success("Motivo de pausa agregado");
+        setModalMotivoAbierto(false);
+      } else {
+        toast.error(res.error || "No se pudo crear el motivo");
+      }
+    });
+  };
+
+  const handleToggleMotivo = async (m: MotivoPausaRow) => {
+    const nuevo = !m.activo;
+    setMotivosPausa((prev) =>
+      prev.map((item) => (item.id === m.id ? { ...item, activo: nuevo } : item))
+    );
+    const res = await actualizarMotivoPausaAction(m.id, { activo: nuevo });
+    if (res.ok) {
+      toast.success(nuevo ? "Motivo activado" : "Motivo desactivado");
+    } else {
+      toast.error(res.error || "Error al actualizar motivo");
+      setMotivosPausa((prev) =>
+        prev.map((item) => (item.id === m.id ? { ...item, activo: m.activo } : item))
+      );
+    }
+  };
+
   return (
-    <div className="space-y-6 animate-in fade-in-50 duration-300">
+    <div className="space-y-6">
       {/* Encabezado */}
       <div className="pb-2 border-b border-border/60">
         <div className="flex items-center gap-2.5">
@@ -289,18 +578,18 @@ export function ConfiguracionClientView({
           </h2>
         </div>
         <p className="text-sm text-muted-foreground mt-1">
-          Administración de estaciones de trabajo, operarios multi-área, catálogos externos y rutas de producción.
+          Control total para crear y editar usuarios, roles, visibilidad por pantalla, estaciones, catálogos y rutas.
         </p>
       </div>
 
       {/* Selector de Pestañas */}
       <div className="flex flex-wrap gap-2 border-b border-border/60 pb-3">
         {[
+          { id: "usuarios", label: "Usuarios, Roles y Vistas", icon: Users, count: usuarios.length },
           { id: "areas", label: "Áreas de Producción", icon: Layers, count: areas.length },
-          { id: "usuarios", label: "Usuarios y Accesos", icon: Users, count: usuarios.length },
+          { id: "tipos", label: "Tipos de Trabajo y Rutas", icon: Box, count: tiposTrabajo.length },
           { id: "acabados", label: "Catálogo de Acabados", icon: Sparkles, count: acabados.length },
           { id: "proveedores", label: "Proveedores Externos", icon: Truck, count: proveedores.length },
-          { id: "tipos", label: "Tipos de Trabajo y Rutas", icon: Box, count: tiposTrabajo.length },
           { id: "motivos", label: "Motivos de Pausa", icon: Pause, count: motivosPausa.length },
         ].map((t) => {
           const Icon = t.icon;
@@ -331,21 +620,179 @@ export function ConfiguracionClientView({
         })}
       </div>
 
-      {/* TAB 1: ÁREAS DE PRODUCCIÓN */}
+      {/* TAB 1: USUARIOS, ROLES, VISTAS Y ESTACIONES */}
+      {tabActiva === "usuarios" && (
+        <Card className="border-border/80 shadow-sm">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-lg">Usuarios, Roles y Control de Visibilidad</CardTitle>
+              <CardDescription className="text-xs">
+                Crea cuentas, asigna roles, define exactamente qué pantallas puede ver cada usuario y sus estaciones autorizadas.
+              </CardDescription>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => {
+                setUsuarioEditando(null);
+                setModalUsuarioOpen(true);
+              }}
+              className="rounded-xl font-semibold gap-1.5 shrink-0"
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>Nuevo Usuario</span>
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="divide-y divide-border/60">
+              {usuarios.map((u) => {
+                const assignedIds = u.areas_asignadas.map((a) => a.id);
+                const permisosEfectivos = obtenerPermisosUsuario(u);
+
+                return (
+                  <div key={u.id} className="py-5 space-y-3.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-sm text-foreground">
+                            {u.nombre_completo}
+                          </span>
+                          <span className="text-xs font-mono text-muted-foreground">
+                            @{u.usuario}
+                          </span>
+                          <Badge variant="outline" className="uppercase font-bold text-[11px]">
+                            {u.rol}
+                          </Badge>
+                          <Badge variant={u.activo ? "success" : "secondary"} className="text-[11px]">
+                            {u.activo ? "Activo" : "Inactivo"}
+                          </Badge>
+                        </div>
+                        <span className="text-xs text-muted-foreground block">
+                          {permisosEfectivos.length} pantalla(s) visible(s) •{" "}
+                          {assignedIds.length === 0
+                            ? "Sin estaciones asignadas"
+                            : `${assignedIds.length} estación(es) asignada(s)`}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] text-muted-foreground font-medium">
+                            {u.activo ? "Activo" : "Inactivo"}
+                          </span>
+                          <Switch
+                            aria-label={`Estado activo para ${u.nombre_completo}`}
+                            checked={u.activo}
+                            onCheckedChange={() => handleToggleUsuarioActivo(u)}
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setUsuarioEditando(u);
+                            setModalUsuarioOpen(true);
+                          }}
+                          className="h-8 rounded-lg text-xs gap-1.5"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>Editar</span>
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Control rápido de qué puede ver el usuario */}
+                    <div className="p-3 bg-muted/20 rounded-xl border border-border/50 space-y-2">
+                      <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                        <Eye className="h-3.5 w-3.5" />
+                        Pantallas / Módulos visibles para este usuario:
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {MODULOS_SISTEMA.map((mod) => {
+                          const activoMod = permisosEfectivos.includes(mod.id);
+                          const locked = u.rol === "admin" && mod.id === "configuracion";
+
+                          return (
+                            <button
+                              key={mod.id}
+                              type="button"
+                              disabled={locked}
+                              onClick={() => handleToggleUsuarioVista(u, mod.id)}
+                              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                                activoMod
+                                  ? "bg-foreground text-background border-foreground"
+                                  : "bg-background border-border/60 text-muted-foreground hover:border-border"
+                              } ${locked ? "opacity-75 cursor-not-allowed" : ""}`}
+                            >
+                              {activoMod && <Check className="h-3 w-3" />}
+                              <span>{mod.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Matriz de Checkboxes por Área */}
+                    <div className="p-3 bg-muted/20 rounded-xl border border-border/50">
+                      <span className="text-[11px] font-semibold text-muted-foreground block mb-2">
+                        Estaciones Permitidas:
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
+                        {areas.map((area) => {
+                          const estaAsignada = assignedIds.includes(area.id);
+
+                          return (
+                            <button
+                              key={area.id}
+                              type="button"
+                              onClick={() => handleToggleUsuarioArea(u.id, area.id)}
+                              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border text-left transition-colors ${
+                                estaAsignada
+                                  ? "bg-primary/10 border-primary/40 text-primary font-semibold"
+                                  : "bg-background border-border/60 text-muted-foreground hover:border-border"
+                              }`}
+                            >
+                              <div
+                                className={`h-3 w-3 rounded-xs border flex items-center justify-center shrink-0 ${
+                                  estaAsignada
+                                    ? "bg-primary border-primary text-primary-foreground"
+                                    : "border-muted-foreground/40 bg-background"
+                                }`}
+                              >
+                                {estaAsignada && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                              </div>
+                              <span className="truncate">{area.nombre}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* TAB 2: ÁREAS DE PRODUCCIÓN */}
       {tabActiva === "areas" && (
         <Card className="border-border/80 shadow-sm">
-          <CardHeader>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-lg">11 Estaciones de Producción</CardTitle>
-                <CardDescription className="text-xs">
-                  Configuración dinámica de comportamientos por área (tiempos de secado, esperas, control de calidad y despachos).
-                </CardDescription>
-              </div>
-              <Badge variant="outline" className="font-mono text-xs w-fit">
-                {areas.length} Áreas Activas
-              </Badge>
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-lg">Estaciones de Producción</CardTitle>
+              <CardDescription className="text-xs">
+                Edita nombre, color, fase, orden, estado y comportamiento de cada área de planta.
+              </CardDescription>
             </div>
+            <Button
+              size="sm"
+              onClick={() => abrirModalArea(null)}
+              className="rounded-xl font-semibold gap-1.5 shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Nueva Estación</span>
+            </Button>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -367,25 +814,32 @@ export function ConfiguracionClientView({
                 return (
                   <div
                     key={area.id}
-                    className="p-4 rounded-xl border border-border/80 bg-card space-y-3.5 hover:border-primary/40 transition-colors"
+                    className={`p-4 rounded-xl border border-border/80 bg-card space-y-3.5 hover:border-primary/40 transition-colors ${
+                      !area.activa ? "opacity-60" : ""
+                    }`}
                   >
                     {/* Header del Área */}
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <span
                           className="h-10 w-10 rounded-xl flex items-center justify-center font-bold text-white shadow-sm text-sm shrink-0"
                           style={{ backgroundColor: area.color_hex }}
                         >
                           {String(area.orden).padStart(2, "0")}
                         </span>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h4 className="font-bold text-sm text-foreground">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="font-bold text-sm text-foreground truncate">
                               {area.nombre}
                             </h4>
                             <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${faseBadgeClass}`}>
                               {faseLabel}
                             </span>
+                            {!area.activa && (
+                              <Badge variant="secondary" className="text-[11px]">
+                                Inactiva
+                              </Badge>
+                            )}
                           </div>
                           <span className="text-xs text-muted-foreground font-mono">
                             /area/{area.slug}
@@ -393,9 +847,16 @@ export function ConfiguracionClientView({
                         </div>
                       </div>
 
-                      <Badge variant="success" className="text-[11px] shrink-0">
-                        Orden #{area.orden}
-                      </Badge>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => abrirModalArea(area)}
+                        className="h-8 rounded-lg text-xs gap-1 shrink-0"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        <span>Editar</span>
+                      </Button>
                     </div>
 
                     {/* Selector de Tipo de Espera */}
@@ -410,11 +871,11 @@ export function ConfiguracionClientView({
                         onChange={(e) =>
                           handleCambiarTipoEspera(area.id, e.target.value as AreaRow["tipo_espera"])
                         }
-                        className="w-full text-xs rounded-lg border border-input bg-background px-3 py-1.5 font-medium focus:ring-2 focus:ring-primary/20"
+                        className="w-full text-xs rounded-lg border border-input bg-background px-3 py-1.5 font-medium"
                       >
                         <option value="ninguna">Sin espera automática (Ninguna)</option>
                         <option value="secado">Secado (Temporizador de 4 horas)</option>
-                        <option value="proveedor_externo">Proveedor Externo (Salida / Retorno)</option>
+                        <option value="proveedor">Proveedor Externo (Salida / Retorno)</option>
                         <option value="cliente">Aprobación de Cliente</option>
                       </select>
                     </div>
@@ -477,220 +938,7 @@ export function ConfiguracionClientView({
         </Card>
       )}
 
-      {/* TAB 2: USUARIOS Y ACCESOS MULTI-ÁREA */}
-      {tabActiva === "usuarios" && (
-        <Card className="border-border/80 shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-lg">Asignación de Estaciones a Operadores</CardTitle>
-            <CardDescription className="text-xs">
-              Los operarios pueden atender múltiples áreas de producción. Marca las estaciones a las que cada usuario tiene acceso.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="divide-y divide-border/60">
-              {usuarios.map((u) => {
-                const assignedIds = u.areas_asignadas.map((a) => a.id);
-
-                return (
-                  <div key={u.id} className="py-4 space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-foreground">
-                            {u.nombre_completo}
-                          </span>
-                          <span className="text-xs font-mono text-muted-foreground">
-                            @{u.usuario}
-                          </span>
-                          <Badge variant="outline" className="uppercase font-bold text-[11px]">
-                            {u.rol}
-                          </Badge>
-                        </div>
-                        <span className="text-xs text-muted-foreground block">
-                          {assignedIds.length === 0
-                            ? "Sin áreas asignadas (No podrá iniciar tareas)"
-                            : assignedIds.length === areas.length
-                            ? "Acceso a todas las estaciones de planta"
-                            : `${assignedIds.length} estación(es) autorizada(s)`}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <Badge variant={u.activo ? "success" : "secondary"} className="text-xs">
-                          {u.activo ? "Usuario Activo" : "Inactivo"}
-                        </Badge>
-                      </div>
-                    </div>
-
-                    {/* Matriz de Checkboxes por Área */}
-                    <div className="p-3 bg-muted/20 rounded-xl border border-border/50">
-                      <span className="text-[11px] font-semibold text-muted-foreground block mb-2">
-                        Estaciones Permitidas:
-                      </span>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
-                        {areas.map((area) => {
-                          const estaAsignada = assignedIds.includes(area.id);
-
-                          return (
-                            <button
-                              key={area.id}
-                              type="button"
-                              onClick={() => handleToggleUsuarioArea(u.id, area.id)}
-                              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border text-left transition-colors ${
-                                estaAsignada
-                                  ? "bg-primary/10 border-primary/40 text-primary font-semibold"
-                                  : "bg-background border-border/60 text-muted-foreground hover:border-border"
-                              }`}
-                            >
-                              <div
-                                className={`h-3 w-3 rounded-xs border flex items-center justify-center shrink-0 ${
-                                  estaAsignada
-                                    ? "bg-primary border-primary text-primary-foreground"
-                                    : "border-muted-foreground/40 bg-background"
-                                }`}
-                              >
-                                {estaAsignada && <Check className="h-2.5 w-2.5 stroke-[3]" />}
-                              </div>
-                              <span className="truncate">{area.nombre}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* TAB 3: CATÁLOGO DE ACABADOS */}
-      {tabActiva === "acabados" && (
-        <Card className="border-border/80 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-lg">Catálogo de Acabados Disponibles</CardTitle>
-              <CardDescription className="text-xs">
-                Acabados especiales seleccionables en el Wizard de creación de órdenes.
-              </CardDescription>
-            </div>
-            <Button
-              size="sm"
-              onClick={() => setModalAcabadoAbierto(true)}
-              className="rounded-xl font-semibold gap-1.5"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Nuevo Acabado</span>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <div className="divide-y divide-border/60">
-              {acabados.map((acabado) => (
-                <div key={acabado.id} className="py-3.5 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                      <Sparkles className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <span className="font-bold text-sm text-foreground block">
-                        {acabado.nombre}
-                      </span>
-                      <span className="text-[11px] text-muted-foreground">
-                        Registrado {new Date(acabado.created_at).toLocaleDateString("es-VE")}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs text-muted-foreground font-medium">
-                      {acabado.activo ? "Activo" : "Inactivo"}
-                    </span>
-                    <Switch
-                      aria-label={`Estado activo para acabado ${acabado.nombre}`}
-                      checked={acabado.activo}
-                      onCheckedChange={() => handleToggleAcabado(acabado.id, acabado.activo)}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* TAB 4: PROVEEDORES EXTERNOS */}
-      {tabActiva === "proveedores" && (
-        <Card className="border-border/80 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-lg">Proveedores de Talleres Externos</CardTitle>
-              <CardDescription className="text-xs">
-                Talleres de barniz, plastificado, troquelado o encuadernación para el control de salidas y retornos.
-              </CardDescription>
-            </div>
-            <Button
-              size="sm"
-              onClick={() => setModalProveedorAbierto(true)}
-              className="rounded-xl font-semibold gap-1.5"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Nuevo Proveedor</span>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <div className="divide-y divide-border/60">
-              {proveedores.map((p) => {
-                const tipoBadge =
-                  p.tipo === "planchas"
-                    ? "Planchas CTP"
-                    : p.tipo === "papel"
-                    ? "Papel e Insumos"
-                    : "Servicios Varios";
-
-                return (
-                  <div key={p.id} className="py-3.5 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="h-9 w-9 rounded-xl bg-muted/60 text-muted-foreground flex items-center justify-center">
-                        <Building2 className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-foreground">
-                            {p.nombre}
-                          </span>
-                          <Badge variant="secondary" className="text-[11px] uppercase font-bold">
-                            {tipoBadge}
-                          </Badge>
-                        </div>
-                        {p.telefono && (
-                          <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                            <Phone className="h-3 w-3" />
-                            {p.telefono}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-muted-foreground font-medium">
-                        {p.activo ? "Activo" : "Inactivo"}
-                      </span>
-                      <Switch
-                        aria-label={`Estado activo para proveedor ${p.nombre}`}
-                        checked={p.activo}
-                        onCheckedChange={() => handleToggleProveedor(p.id, p.activo)}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* TAB 5: TIPOS DE TRABAJO */}
+      {/* TAB 3: TIPOS DE TRABAJO */}
       {tabActiva === "tipos" && (
         <Card className="border-border/80 shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between">
@@ -702,7 +950,7 @@ export function ConfiguracionClientView({
             </div>
             <Button
               size="sm"
-              onClick={() => setModalTipoAbierto(true)}
+              onClick={() => abrirModalTipo(null)}
               className="rounded-xl font-semibold gap-1.5"
             >
               <Plus className="h-4 w-4" />
@@ -714,22 +962,43 @@ export function ConfiguracionClientView({
               {tiposTrabajo.map((tipo) => (
                 <div
                   key={tipo.id}
-                  className="p-4 rounded-xl border border-border/80 bg-card space-y-2.5"
+                  className={`p-4 rounded-xl border border-border/80 bg-card space-y-2.5 ${
+                    !tipo.activo ? "opacity-60" : ""
+                  }`}
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <div>
-                      <h4 className="font-bold text-base text-foreground">
-                        {tipo.nombre}
-                      </h4>
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-bold text-base text-foreground">
+                          {tipo.nombre}
+                        </h4>
+                        {!tipo.activo && (
+                          <Badge variant="secondary" className="text-[11px]">
+                            Inactivo
+                          </Badge>
+                        )}
+                      </div>
                       {tipo.descripcion && (
                         <p className="text-xs text-muted-foreground mt-0.5">
                           {tipo.descripcion}
                         </p>
                       )}
                     </div>
-                    <Badge variant="secondary" className="text-xs">
-                      {tipo.ruta.length} estaciones
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary" className="text-xs">
+                        {tipo.ruta.length} estaciones
+                      </Badge>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => abrirModalTipo(tipo)}
+                        className="h-8 rounded-lg text-xs gap-1"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        <span>Editar</span>
+                      </Button>
+                    </div>
                   </div>
 
                   {/* Visualización de la Ruta */}
@@ -760,25 +1029,63 @@ export function ConfiguracionClientView({
         </Card>
       )}
 
-      {/* TAB 6: MOTIVOS DE PAUSA */}
-      {tabActiva === "motivos" && (
+      {/* TAB 4: CATÁLOGO DE ACABADOS */}
+      {tabActiva === "acabados" && (
         <Card className="border-border/80 shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-lg">Motivos de Pausa Predefinidos</CardTitle>
-            <CardDescription className="text-xs">
-              Opciones que ven los operadores en el modal de pausa en tablets.
-            </CardDescription>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-lg">Catálogo de Acabados Disponibles</CardTitle>
+              <CardDescription className="text-xs">
+                Acabados especiales seleccionables en el Wizard de creación de órdenes.
+              </CardDescription>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => abrirModalAcabado(null)}
+              className="rounded-xl font-semibold gap-1.5"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Nuevo Acabado</span>
+            </Button>
           </CardHeader>
           <CardContent>
             <div className="divide-y divide-border/60">
-              {motivosPausa.map((m) => (
-                <div key={m.id} className="py-3 flex items-center justify-between">
-                  <span className="font-medium text-sm text-foreground">
-                    {m.texto}
-                  </span>
-                  <Badge variant="outline" className="text-xs font-semibold text-emerald-600 border-emerald-500/30">
-                    Activo
-                  </Badge>
+              {acabados.map((acabado) => (
+                <div key={acabado.id} className="py-3.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                      <Sparkles className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <span className="font-bold text-sm text-foreground block">
+                        {acabado.nombre}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        Registrado {new Date(acabado.created_at).toLocaleDateString("es-VE")}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => abrirModalAcabado(acabado)}
+                      className="h-8 w-8 rounded-lg"
+                      title="Editar acabado"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <span className="text-xs text-muted-foreground font-medium">
+                      {acabado.activo ? "Activo" : "Inactivo"}
+                    </span>
+                    <Switch
+                      aria-label={`Estado activo para acabado ${acabado.nombre}`}
+                      checked={acabado.activo}
+                      onCheckedChange={() => handleToggleAcabado(acabado.id, acabado.activo)}
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -786,13 +1093,267 @@ export function ConfiguracionClientView({
         </Card>
       )}
 
-      {/* Modal para Crear Tipo de Trabajo */}
-      {modalTipoAbierto && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card rounded-2xl border border-border/80 p-6 max-w-xl w-full shadow-2xl space-y-4 animate-in zoom-in-95">
+      {/* TAB 5: PROVEEDORES EXTERNOS */}
+      {tabActiva === "proveedores" && (
+        <Card className="border-border/80 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-lg">Proveedores de Talleres Externos</CardTitle>
+              <CardDescription className="text-xs">
+                Talleres de barniz, plastificado, troquelado o encuadernación para el control de salidas y retornos.
+              </CardDescription>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => abrirModalProveedor(null)}
+              className="rounded-xl font-semibold gap-1.5"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Nuevo Proveedor</span>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <div className="divide-y divide-border/60">
+              {proveedores.map((p) => {
+                const tipoBadge =
+                  p.tipo === "planchas"
+                    ? "Planchas CTP"
+                    : p.tipo === "papel"
+                    ? "Papel e Insumos"
+                    : "Servicios Varios";
+
+                return (
+                  <div key={p.id} className="py-3.5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="h-9 w-9 rounded-xl bg-muted/60 text-muted-foreground flex items-center justify-center">
+                        <Building2 className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sm text-foreground">
+                            {p.nombre}
+                          </span>
+                          <Badge variant="secondary" className="text-[11px] uppercase font-bold">
+                            {tipoBadge}
+                          </Badge>
+                        </div>
+                        {p.telefono && (
+                          <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                            <Phone className="h-3 w-3" />
+                            {p.telefono}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => abrirModalProveedor(p)}
+                        className="h-8 w-8 rounded-lg"
+                        title="Editar proveedor"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <span className="text-xs text-muted-foreground font-medium">
+                        {p.activo ? "Activo" : "Inactivo"}
+                      </span>
+                      <Switch
+                        aria-label={`Estado activo para proveedor ${p.nombre}`}
+                        checked={p.activo}
+                        onCheckedChange={() => handleToggleProveedor(p.id, p.activo)}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* TAB 6: MOTIVOS DE PAUSA */}
+      {tabActiva === "motivos" && (
+        <Card className="border-border/80 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-lg">Motivos de Pausa Predefinidos</CardTitle>
+              <CardDescription className="text-xs">
+                Opciones que ven los operadores en el modal de pausa en tablets.
+              </CardDescription>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => abrirModalMotivo(null)}
+              className="rounded-xl font-semibold gap-1.5"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Nuevo Motivo</span>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <div className="divide-y divide-border/60">
+              {motivosPausa.map((m) => (
+                <div key={m.id} className="py-3 flex items-center justify-between gap-3">
+                  <span className="font-medium text-sm text-foreground">
+                    {m.texto}
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => abrirModalMotivo(m)}
+                      className="h-8 w-8 rounded-lg"
+                      title="Editar motivo"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <span className="text-xs text-muted-foreground font-medium">
+                      {m.activo ? "Activo" : "Inactivo"}
+                    </span>
+                    <Switch
+                      aria-label={`Estado activo para motivo ${m.texto}`}
+                      checked={m.activo}
+                      onCheckedChange={() => handleToggleMotivo(m)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Modal Crear / Editar Usuario */}
+      {modalUsuarioOpen && (
+        <UsuarioModal
+          usuarioEditar={usuarioEditando}
+          areas={areas}
+          onClose={() => setModalUsuarioOpen(false)}
+          onSaved={(savedUser) => {
+            setUsuarios((prev) => {
+              const exists = prev.some((u) => u.id === savedUser.id);
+              return exists
+                ? prev.map((u) => (u.id === savedUser.id ? savedUser : u))
+                : [savedUser, ...prev];
+            });
+          }}
+        />
+      )}
+
+      {/* Modal Crear / Editar Área */}
+      {modalAreaOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-card rounded-2xl border border-border/80 p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border/60">
               <h3 className="font-bold text-lg text-foreground">
-                Nuevo Tipo de Trabajo
+                {areaEditando ? "Editar Estación" : "Nueva Estación"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalAreaOpen(false)}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleGuardarArea} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Nombre de la Estación *
+                </label>
+                <Input
+                  value={areaNombre}
+                  onChange={(e) => setAreaNombre(e.target.value)}
+                  placeholder="Ej. Barniz UV Sectorizado"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-muted-foreground">
+                    Fase
+                  </label>
+                  <select
+                    value={areaFase}
+                    onChange={(e) => setAreaFase(e.target.value as AreaRow["fase"])}
+                    className="w-full h-9 text-xs rounded-lg border border-input bg-background px-3 font-medium"
+                  >
+                    <option value="pre_prensa">Pre-prensa</option>
+                    <option value="prensa">Prensa</option>
+                    <option value="post_prensa">Post-prensa</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-muted-foreground">
+                    Orden (#)
+                  </label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={areaOrden}
+                    onChange={(e) => setAreaOrden(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Color Identificador
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={areaColor}
+                    onChange={(e) => setAreaColor(e.target.value)}
+                    className="h-9 w-12 rounded-lg border border-input bg-background cursor-pointer"
+                  />
+                  <Input
+                    value={areaColor}
+                    onChange={(e) => setAreaColor(e.target.value)}
+                    className="font-mono text-xs"
+                  />
+                </div>
+              </div>
+
+              {areaEditando && (
+                <div className="flex items-center justify-between p-3 rounded-xl border border-border/60 bg-muted/20">
+                  <span className="text-xs font-semibold">Estación Activa</span>
+                  <Switch checked={areaActiva} onCheckedChange={setAreaActiva} />
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2.5 pt-3 border-t border-border/60">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setModalAreaOpen(false)}
+                  disabled={isPending}
+                >
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={isPending || !areaNombre.trim()}>
+                  {areaEditando ? "Actualizar Estación" : "Crear Estación"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Crear / Editar Tipo de Trabajo */}
+      {modalTipoAbierto && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-card rounded-2xl border border-border/80 p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-border/60">
+              <h3 className="font-bold text-lg text-foreground">
+                {tipoEditando ? "Editar Tipo de Trabajo" : "Nuevo Tipo de Trabajo"}
               </h3>
               <button
                 type="button"
@@ -803,7 +1364,7 @@ export function ConfiguracionClientView({
               </button>
             </div>
 
-            <form onSubmit={handleCrearTipo} className="space-y-4">
+            <form onSubmit={handleGuardarTipo} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-muted-foreground">
                   Nombre del Tipo de Trabajo *
@@ -827,6 +1388,13 @@ export function ConfiguracionClientView({
                 />
               </div>
 
+              {tipoEditando && (
+                <div className="flex items-center justify-between p-3 rounded-xl border border-border/60 bg-muted/20">
+                  <span className="text-xs font-semibold">Tipo Activo</span>
+                  <Switch checked={activoTipo} onCheckedChange={setActivoTipo} />
+                </div>
+              )}
+
               {/* Constructor de Ruta */}
               <RouteBuilder
                 todasLasAreas={areas}
@@ -844,7 +1412,7 @@ export function ConfiguracionClientView({
                   Cancelar
                 </Button>
                 <Button type="submit" disabled={isPending || !nombreTipo.trim() || rutaTipo.length === 0}>
-                  Guardar Tipo de Trabajo
+                  {tipoEditando ? "Actualizar Tipo de Trabajo" : "Guardar Tipo de Trabajo"}
                 </Button>
               </div>
             </form>
@@ -852,14 +1420,14 @@ export function ConfiguracionClientView({
         </div>
       )}
 
-      {/* Modal para Crear Acabado */}
+      {/* Modal Crear / Editar Acabado */}
       {modalAcabadoAbierto && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card rounded-2xl border border-border/80 p-6 max-w-md w-full shadow-2xl space-y-4 animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-card rounded-2xl border border-border/80 p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border/60">
               <h3 className="font-bold text-lg text-foreground flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-primary" />
-                Nuevo Acabado
+                {acabadoEditando ? "Editar Acabado" : "Nuevo Acabado"}
               </h3>
               <button
                 type="button"
@@ -870,7 +1438,7 @@ export function ConfiguracionClientView({
               </button>
             </div>
 
-            <form onSubmit={handleCrearAcabado} className="space-y-4">
+            <form onSubmit={handleGuardarAcabado} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-muted-foreground">
                   Nombre del Acabado Especial *
@@ -894,7 +1462,7 @@ export function ConfiguracionClientView({
                   Cancelar
                 </Button>
                 <Button type="submit" disabled={isPending || !nombreAcabado.trim()}>
-                  Guardar Acabado
+                  {acabadoEditando ? "Actualizar Acabado" : "Guardar Acabado"}
                 </Button>
               </div>
             </form>
@@ -902,14 +1470,14 @@ export function ConfiguracionClientView({
         </div>
       )}
 
-      {/* Modal para Crear Proveedor */}
+      {/* Modal Crear / Editar Proveedor */}
       {modalProveedorAbierto && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card rounded-2xl border border-border/80 p-6 max-w-md w-full shadow-2xl space-y-4 animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-card rounded-2xl border border-border/80 p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border/60">
               <h3 className="font-bold text-lg text-foreground flex items-center gap-2">
                 <Truck className="h-5 w-5 text-primary" />
-                Nuevo Proveedor Externo
+                {proveedorEditando ? "Editar Proveedor" : "Nuevo Proveedor Externo"}
               </h3>
               <button
                 type="button"
@@ -920,7 +1488,7 @@ export function ConfiguracionClientView({
               </button>
             </div>
 
-            <form onSubmit={handleCrearProveedor} className="space-y-4">
+            <form onSubmit={handleGuardarProveedor} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-muted-foreground">
                   Nombre del Taller / Proveedor *
@@ -952,7 +1520,7 @@ export function ConfiguracionClientView({
                 <select
                   value={tipoProveedor}
                   onChange={(e) => setTipoProveedor(e.target.value as ProveedorRow["tipo"])}
-                  className="w-full text-xs rounded-lg border border-input bg-background px-3 py-2 font-medium focus:ring-2 focus:ring-primary/20"
+                  className="w-full text-xs rounded-lg border border-input bg-background px-3 py-2 font-medium"
                 >
                   <option value="planchas">Planchas CTP</option>
                   <option value="papel">Papel e Insumos</option>
@@ -970,7 +1538,57 @@ export function ConfiguracionClientView({
                   Cancelar
                 </Button>
                 <Button type="submit" disabled={isPending || !nombreProveedor.trim()}>
-                  Guardar Proveedor
+                  {proveedorEditando ? "Actualizar Proveedor" : "Guardar Proveedor"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Crear / Editar Motivo de Pausa */}
+      {modalMotivoAbierto && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-card rounded-2xl border border-border/80 p-6 max-w-md w-full shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-border/60">
+              <h3 className="font-bold text-lg text-foreground flex items-center gap-2">
+                <Pause className="h-5 w-5 text-primary" />
+                {motivoEditando ? "Editar Motivo de Pausa" : "Nuevo Motivo de Pausa"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalMotivoAbierto(false)}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleGuardarMotivo} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Descripción del Motivo *
+                </label>
+                <Input
+                  placeholder="Ej. Esperando aprobación de prueba de color"
+                  value={textoMotivo}
+                  onChange={(e) => setTextoMotivo(e.target.value)}
+                  required
+                  autoFocus
+                />
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-3 border-t border-border/60">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setModalMotivoAbierto(false)}
+                  disabled={isPending}
+                >
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={isPending || !textoMotivo.trim()}>
+                  {motivoEditando ? "Actualizar Motivo" : "Guardar Motivo"}
                 </Button>
               </div>
             </form>

@@ -1,6 +1,7 @@
 import { obtenerClientes } from "@/features/clientes/actions";
 import { obtenerTiposTrabajo, obtenerAreas } from "@/features/tipos-trabajo/actions";
 import { obtenerAcabados } from "@/features/ordenes/actions";
+import { requireModuloAccess } from "@/features/auth/guards";
 import { WizardNuevaOt } from "@/components/ordenes/wizard-nueva-ot";
 import Link from "next/link";
 import { ArrowLeft, PlusCircle } from "lucide-react";
@@ -13,6 +14,7 @@ export const metadata = {
 };
 
 export default async function NuevaOrdenPage() {
+  await requireModuloAccess("crear_ot");
   const [clientes, tiposTrabajo, areas, acabados] = await Promise.all([
     obtenerClientes(),
     obtenerTiposTrabajo(),
@@ -21,7 +23,7 @@ export default async function NuevaOrdenPage() {
   ]);
 
   return (
-    <div className="space-y-6 animate-in fade-in-50 duration-300 pb-12">
+    <div className="space-y-6 pb-12">
       {/* Encabezado */}
       <div className="flex items-center justify-between pb-2 border-b border-border/60">
         <div className="flex items-center gap-3">

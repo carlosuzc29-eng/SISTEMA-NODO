@@ -9,6 +9,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { UserNav } from "./user-nav";
 import { CommandPalette } from "./command-palette";
 import { ProfileRow, AreaRow } from "@/types/database";
+import { tienePermisoModulo } from "@/config/permisos";
 
 interface TopbarProps {
   profile: ProfileRow & { area?: AreaRow | null };
@@ -17,7 +18,7 @@ interface TopbarProps {
 export function Topbar({ profile }: TopbarProps) {
   const pathname = usePathname();
   const [isCommandOpen, setIsCommandOpen] = useState(false);
-  const canCreateOT = profile.rol === "admin" || profile.rol === "recepcion";
+  const canCreateOT = tienePermisoModulo(profile, "crear_ot");
 
   // Atajo de teclado global Cmd+K / Ctrl+K
   useEffect(() => {
@@ -79,7 +80,7 @@ export function Topbar({ profile }: TopbarProps) {
       {/* Tira CMYK móvil en la arista superior */}
       <div className="cmyk-strip md:hidden sticky top-0 z-40" />
 
-      <header className="h-14 border-b border-border bg-card/90 backdrop-blur-md sticky top-0 md:top-0 z-30 px-4 sm:px-6 flex items-center justify-between gap-4">
+      <header className="h-14 border-b border-border bg-card/95 sticky top-0 md:top-0 z-30 px-4 sm:px-6 flex items-center justify-between gap-4">
         {/* Breadcrumbs de Navegación */}
         <nav className="flex items-center gap-1.5 text-[13px] text-muted-foreground min-w-0">
           <Link
@@ -129,7 +130,7 @@ export function Topbar({ profile }: TopbarProps) {
             <Button
               asChild
               size="sm"
-              className="h-8 px-4 text-xs conic-border"
+              className="h-8 px-4 text-xs"
             >
               <Link href="/ordenes/nueva">
                 <Plus className="h-3.5 w-3.5 mr-1" />
@@ -148,6 +149,7 @@ export function Topbar({ profile }: TopbarProps) {
       <CommandPalette
         isOpen={isCommandOpen}
         onClose={() => setIsCommandOpen(false)}
+        profile={profile}
       />
     </>
   );

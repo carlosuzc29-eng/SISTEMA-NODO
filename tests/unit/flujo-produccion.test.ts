@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockStore } from "@/lib/mock-store";
+import { obtenerPermisosUsuario, tienePermisoModulo } from "@/config/permisos";
 
 test.describe("Flujo de Producción - Reglas de Negocio y Estados (11 Áreas)", () => {
   test("1. liberar_orden(): no permite liberar una orden que no esté 'en_puerta'", async () => {
@@ -268,5 +269,61 @@ test.describe("Flujo de Producción - Reglas de Negocio y Estados (11 Áreas)", 
 
     // No tiene permiso en Corte
     expect(areasAsignadas.includes(areaCorte.id)).toBeFalsy();
+  });
+
+  test("7. Administrador: crea usuarios, asigna rol/PIN y controla vistas permitidas", async () => {
+    const uniqueUser = `op_test_${Date.now()}`;
+    const created = mockStore.crearUsuario({
+      nombre_completo: "Usuario Prueba",
+      usuario: uniqueUser,
+      rol: "operador",
+      pin: "654321",
+      permisos_vistas: ["areas", "ordenes"],
+      areaIds: [mockStore.areas[0].id],
+    });
+
+    expect(created.ok).toBe(true);
+    expect(created.profile.rol).toBe("operador");
+
+    // Verificar login con el PIN asignado
+    const authFail = mockStore.verificarCredencial(uniqueUser, "000000");
+    expect(authFail).toBeNull();
+
+    const authOk = mockStore.verificarCredencial(uniqueUser, "654321");
+    expect(authOk?.id).toBe(created.profile.id);
+    expect(tienePermisoModulo(authOk, "ordenes")).toBe(true);
+    expect(tienePermisoModulo(authOk, "configuracion")).toBe(false);
+
+    // Actualizar rol, PIN y vistas permitidas
+    const updated = mockStore.actualizarUsuario(created.profile.id, {
+      rol: "supervisor",
+      pin: "999999",
+      permisos_vistas: ["dashboard", "reportes"],
+    });
+
+    expect(updated.profile.rol).toBe("supervisor");
+    expect(mockStore.verificarCredencial(uniqueUser, "999999")?.id).toBe(created.profile.id);
+    expect(obtenerPermisosUsuario(updated.profile)).toEqual(["dashboard", "reportes"]);
+  });
+
+  test("8. Administrador: edita entidades del sistema (área, cliente y orden)", async () => {
+    const area = mockStore.areas[0];
+    const origNombreArea = area.nombre;
+    mockStore.actualizarArea(area.id, { nombre: "Diseño Editado" });
+    expect(mockStore.areas[0].nombre).toBe("Diseño Editado");
+    mockStore.actualizarArea(area.id, { nombre: origNombreArea });
+
+    const cliente = mockStore.clientes[0];
+    const origNombreCliente = cliente.nombre;
+    mockStore.actualizarCliente(cliente.id, { nombre: "Contacto Actualizado" });
+    expect(mockStore.clientes[0].nombre).toBe("Contacto Actualizado");
+    mockStore.actualizarCliente(cliente.id, { nombre: origNombreCliente });
+
+    const orden = mockStore.ordenes[0];
+    const origTitulo = orden.titulo;
+    mockStore.actualizarOrden(orden.id, { titulo: "Título Actualizado", cantidad: 2500 });
+    expect(mockStore.ordenes[0].titulo).toBe("Título Actualizado");
+    expect(mockStore.ordenes[0].cantidad).toBe(2500);
+    mockStore.actualizarOrden(orden.id, { titulo: origTitulo });
   });
 });
